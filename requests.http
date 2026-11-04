@@ -1,0 +1,317 @@
+@baseUrl = http://localhost:8080
+
+# IDs dos dados iniciais em um banco criado do zero pelas migrations:
+# setor: COTIC=1, MANUT=2
+# categoria: Rede/Wi-Fi=1, Equipamentos=2, Eletrica=3, Hidraulica=4
+# usuario: Ana solicitante=1, Bruno solicitante=2, Carla tecnica=3, Diego tecnico=4
+@setorCoticId = 1
+@setorManutId = 2
+@categoriaRedeId = 1
+@categoriaEquipamentosId = 2
+@categoriaEletricaId = 3
+@categoriaHidraulicaId = 4
+@anaId = 1
+@brunoId = 2
+@carlaId = 3
+@diegoId = 4
+
+### SETORES: listagem paginada com filtro e ordenacao
+GET {{baseUrl}}/setores?nome=TECNOLOGIA&page=0&size=10&sort=nome,asc
+
+### SETORES: criar (o próximo ID em banco novo e 3)
+POST {{baseUrl}}/setores
+Content-Type: application/json
+
+{
+  "nome": "Laboratorio de Testes",
+  "sigla": "LABTESTE"
+}
+
+### SETORES: consultar por ID (banco novo)
+GET {{baseUrl}}/setores/3
+
+### SETORES: atualizar por ID
+PUT {{baseUrl}}/setores/3
+Content-Type: application/json
+
+{
+  "nome": "Laboratorio de Testes Atualizado",
+  "sigla": "LABTESTE"
+}
+
+### SETORES: categorias do setor, paginado
+GET {{baseUrl}}/setores/{{setorCoticId}}/categorias?page=0&size=10&sort=nome,asc
+
+### SETORES: excluir setor de teste sem dependencias -> 204
+DELETE {{baseUrl}}/setores/3
+
+### ERRO 400: validacao de setor
+POST {{baseUrl}}/setores
+Content-Type: application/json
+
+{
+  "nome": " ",
+  "sigla": ""
+}
+
+### ERRO 404: setor inexistente
+GET {{baseUrl}}/setores/999999
+
+### ERRO 409: sigla duplicada
+POST {{baseUrl}}/setores
+Content-Type: application/json
+
+{
+  "nome": "Outro setor",
+  "sigla": "COTIC"
+}
+
+### ERRO 409: setor seed tem categorias/usuarios vinculados
+DELETE {{baseUrl}}/setores/{{setorCoticId}}
+
+### CATEGORIAS: listar com nome e setor combinados, paginado
+GET {{baseUrl}}/categorias?nome=rede&setorId={{setorCoticId}}&page=0&size=10&sort=nome,asc
+
+### CATEGORIAS: criar no setor COTIC (o próximo ID em banco novo e 5)
+POST {{baseUrl}}/categorias
+Content-Type: application/json
+
+{
+  "nome": "Aplicativos",
+  "descricao": "Falhas em aplicativos institucionais.",
+  "setorId": {{setorCoticId}}
+}
+
+### CATEGORIAS: consultar por ID (banco novo)
+GET {{baseUrl}}/categorias/5
+
+### CATEGORIAS: atualizar por ID
+PUT {{baseUrl}}/categorias/5
+Content-Type: application/json
+
+{
+  "nome": "Aplicativos Institucionais",
+  "descricao": "Falhas em aplicativos e sistemas institucionais.",
+  "setorId": {{setorCoticId}}
+}
+
+### CATEGORIAS: excluir categoria de teste sem chamados -> 204
+DELETE {{baseUrl}}/categorias/5
+
+### ERRO 400: nome da categoria obrigatorio
+POST {{baseUrl}}/categorias
+Content-Type: application/json
+
+{
+  "nome": "",
+  "setorId": {{setorCoticId}}
+}
+
+### ERRO 404: setor da categoria inexistente
+POST {{baseUrl}}/categorias
+Content-Type: application/json
+
+{
+  "nome": "Categoria invalida",
+  "setorId": 999999
+}
+
+### ERRO 404: categoria inexistente
+GET {{baseUrl}}/categorias/999999
+
+### USUARIOS: listar com filtros combinados, paginado
+GET {{baseUrl}}/usuarios?nome=CARLA&tipo=TECNICO&setorId={{setorCoticId}}&page=0&size=10&sort=nome,asc
+
+### USUARIOS: criar solicitante (o próximo ID em banco novo e 5)
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Marina Solicitante",
+  "email": "marina@example.edu.br",
+  "matricula": "20269901",
+  "tipo": "SOLICITANTE"
+}
+
+### USUARIOS: consultar por ID (banco novo)
+GET {{baseUrl}}/usuarios/5
+
+### USUARIOS: atualizar por ID
+PUT {{baseUrl}}/usuarios/5
+Content-Type: application/json
+
+{
+  "nome": "Marina Solicitante Atualizada",
+  "email": "marina@example.edu.br",
+  "matricula": "20269901",
+  "tipo": "SOLICITANTE",
+  "setorId": 999999
+}
+
+### USUARIOS: chamados abertos do solicitante, paginado
+GET {{baseUrl}}/usuarios/{{anaId}}/chamados?status=ABERTO&page=0&size=10&sort=dataAbertura,desc
+
+### ERRO 400: e-mail invalido
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Usuario Invalido",
+  "email": "nao-e-email",
+  "matricula": "X1",
+  "tipo": "SOLICITANTE"
+}
+
+### ERRO 404: usuario inexistente
+GET {{baseUrl}}/usuarios/999999/chamados
+
+### ERRO 409: e-mail duplicado
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Duplicado",
+  "email": "ana.silva@example.edu.br",
+  "matricula": "X2",
+  "tipo": "SOLICITANTE"
+}
+
+### ERRO 409: tecnico sem setor
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Tecnico sem setor",
+  "email": "tecnico-sem-setor@example.edu.br",
+  "matricula": "T999",
+  "tipo": "TECNICO"
+}
+
+### CHAMADOS: abrir chamado para usar nos fluxos abaixo (ID 1 em banco novo)
+POST {{baseUrl}}/chamados
+Content-Type: application/json
+
+{
+  "titulo": "Sem acesso ao Wi-Fi",
+  "descricao": "O acesso a rede sem fio do laboratorio esta indisponivel.",
+  "local": "Laboratorio de Informatica",
+  "prioridade": "ALTA",
+  "solicitanteId": {{anaId}},
+  "categoriaId": {{categoriaRedeId}}
+}
+
+### ERRO 409: tecnico de outro setor nao pode assumir chamado (Regra 3)
+PATCH {{baseUrl}}/chamados/1/assumir
+Content-Type: application/json
+
+{
+  "tecnicoId": {{diegoId}}
+}
+
+### FLUXO COMPLETO - 1/4: assumir chamado aberto (Regra 3: setor deve corresponder)
+PATCH {{baseUrl}}/chamados/1/assumir
+Content-Type: application/json
+
+{
+  "tecnicoId": {{carlaId}}
+}
+
+### FLUXO COMPLETO - 2/4: tecnico atribuido registra interacao
+POST {{baseUrl}}/chamados/1/interacoes
+Content-Type: application/json
+
+{
+  "autorId": {{carlaId}},
+  "texto": "Estou analisando a conectividade do ponto de acesso."
+}
+
+### ERRO 404: autor inexistente em chamado ainda aberto
+POST {{baseUrl}}/chamados/1/interacoes
+Content-Type: application/json
+
+{
+  "autorId": 999999,
+  "texto": "Autor inexistente"
+}
+
+### CHAMADOS: listagem com filtros combinados, datas, sort e paginacao
+GET {{baseUrl}}/chamados?status=EM_ATENDIMENTO&prioridade=ALTA&setorId={{setorCoticId}}&categoriaId={{categoriaRedeId}}&solicitanteId={{anaId}}&tecnicoId={{carlaId}}&dataInicio=2026-01-01&dataFim=2026-12-31&page=0&size=10&sort=dataAbertura,desc
+
+### CHAMADOS: chamados do tecnico atribuídos a ele, paginado
+GET {{baseUrl}}/usuarios/{{carlaId}}/chamados?status=EM_ATENDIMENTO&page=0&size=10&sort=dataAbertura,desc
+
+### FLUXO COMPLETO - 3/4: consultar detalhes com interacoes
+GET {{baseUrl}}/chamados/1
+
+### FLUXO COMPLETO - 4/4: tecnico atribuido resolve com solucao obrigatoria
+PATCH {{baseUrl}}/chamados/1/resolver
+Content-Type: application/json
+
+{
+  "tecnicoId": {{carlaId}},
+  "solucao": "Ponto de acesso reiniciado e conectividade restabelecida."
+}
+
+### FLUXO DE CANCELAMENTO: abrir segundo chamado (ID 2 em banco novo)
+POST {{baseUrl}}/chamados
+Content-Type: application/json
+
+{
+  "titulo": "Solicitacao duplicada",
+  "descricao": "Chamado aberto por engano.",
+  "local": "Sala 12",
+  "solicitanteId": {{anaId}},
+  "categoriaId": {{categoriaEquipamentosId}}
+}
+
+### FLUXO DE CANCELAMENTO: apenas o proprio solicitante cancela; dataFechamento e preenchida
+PATCH {{baseUrl}}/chamados/2/cancelar
+Content-Type: application/json
+
+{
+  "solicitanteId": {{anaId}}
+}
+
+### CHAMADOS: consultar detalhes por ID
+GET {{baseUrl}}/chamados/1
+
+### ERRO 400: texto de interacao obrigatorio
+POST {{baseUrl}}/chamados/1/interacoes
+Content-Type: application/json
+
+{
+  "autorId": {{anaId}},
+  "texto": " "
+}
+
+### ERRO 400: intervalo de datas invalido
+GET {{baseUrl}}/chamados?dataInicio=2026-12-31&dataFim=2026-01-01
+
+### ERRO 404: chamado inexistente
+GET {{baseUrl}}/chamados/999999
+
+### ERRO 409: usuario tecnico nao pode abrir chamado
+POST {{baseUrl}}/chamados
+Content-Type: application/json
+
+{
+  "titulo": "Abertura invalida",
+  "descricao": "Tecnico nao pode abrir chamado.",
+  "local": "COTIC",
+  "solicitanteId": {{carlaId}},
+  "categoriaId": {{categoriaRedeId}}
+}
+
+### ERRO 409: chamados resolvidos/cancelados nao aceitam interacao
+# Execute depois do fluxo de resolucao ou cancelamento acima.
+POST {{baseUrl}}/chamados/1/interacoes
+Content-Type: application/json
+
+{
+  "autorId": {{anaId}},
+  "texto": "Interacao depois de resolvido"
+}
+
+### ERRO 409: categoria com chamado vinculado nao pode ser excluida
+# Execute depois de criar chamado vinculado a categoria informada.
+DELETE {{baseUrl}}/categorias/{{categoriaRedeId}}

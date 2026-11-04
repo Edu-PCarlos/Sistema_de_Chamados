@@ -1,0 +1,67 @@
+package br.edu.ifrn.chamados.controller;
+
+import br.edu.ifrn.chamados.dto.PaginaResponse;
+import br.edu.ifrn.chamados.dto.ChamadoResumoResponse;
+import br.edu.ifrn.chamados.dto.UsuarioRequest;
+import br.edu.ifrn.chamados.dto.UsuarioResponse;
+import br.edu.ifrn.chamados.model.TipoUsuario;
+import br.edu.ifrn.chamados.model.StatusChamado;
+import br.edu.ifrn.chamados.service.UsuarioService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/usuarios")
+@RequiredArgsConstructor
+public class UsuarioController {
+
+    private final UsuarioService usuarioService;
+
+    @PostMapping
+    public ResponseEntity<UsuarioResponse> criar(@Valid @RequestBody UsuarioRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.criar(request));
+    }
+
+    @GetMapping
+    public ResponseEntity<PaginaResponse<UsuarioResponse>> listar(
+            @RequestParam(required = false) String nome,
+            @RequestParam(required = false) TipoUsuario tipo,
+            @RequestParam(required = false) Long setorId,
+            Pageable pageable
+    ) {
+        return ResponseEntity.ok(PaginaResponse.from(usuarioService.listar(nome, tipo, setorId, pageable)));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<UsuarioResponse> buscarPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(usuarioService.buscarPorId(id));
+    }
+
+    @GetMapping("/{id}/chamados")
+    public ResponseEntity<PaginaResponse<ChamadoResumoResponse>> listarChamados(
+            @PathVariable Long id,
+            @RequestParam(required = false) StatusChamado status,
+            Pageable pageable
+    ) {
+        return ResponseEntity.ok(PaginaResponse.from(usuarioService.listarChamados(id, status, pageable)));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<UsuarioResponse> atualizar(
+            @PathVariable Long id,
+            @Valid @RequestBody UsuarioRequest request
+    ) {
+        return ResponseEntity.ok(usuarioService.atualizar(id, request));
+    }
+}
