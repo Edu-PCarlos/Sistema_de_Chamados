@@ -1,6 +1,5 @@
 package br.edu.ifrn.chamados.dto;
 
-import br.edu.ifrn.chamados.model.Chamado;
 import br.edu.ifrn.chamados.model.Prioridade;
 import br.edu.ifrn.chamados.model.StatusChamado;
 
@@ -18,23 +17,6 @@ public record ChamadoResumoResponse(
         String solucao,
         UsuarioResponse solicitante,
         CategoriaResponse categoria,
+        String categoriaNome,
         UsuarioResponse tecnico
-) {
-
-    public static ChamadoResumoResponse from(Chamado chamado) {
-        return new ChamadoResumoResponse(
-                chamado.getId(),
-                chamado.getTitulo(),
-                chamado.getDescricao(),
-                chamado.getLocal(),
-                chamado.getPrioridade(),
-                chamado.getStatus(),
-                chamado.getDataAbertura(),
-                chamado.getDataFechamento(),
-                chamado.getSolucao(),
-                UsuarioResponse.from(chamado.getSolicitante()),
-                CategoriaResponse.from(chamado.getCategoria()),
-                chamado.getTecnico() == null ? null : UsuarioResponse.from(chamado.getTecnico())
-        );
-    }
-}
+    ) { }

@@ -3,6 +3,8 @@ package br.edu.ifrn.chamados.exception;
 import br.edu.ifrn.chamados.dto.ErroResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,6 +19,30 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+        @ExceptionHandler(AuthenticationException.class)
+        public ResponseEntity<ErroResponse> tratarAutenticacaoInvalida(
+                        AuthenticationException exception,
+                        HttpServletRequest request
+        ) {
+                return criarResposta(HttpStatus.UNAUTHORIZED, "Credenciais inválidas", request);
+        }
+
+        @ExceptionHandler(AcessoNegadoException.class)
+        public ResponseEntity<ErroResponse> tratarAcessoNegado(
+                        AcessoNegadoException exception,
+                        HttpServletRequest request
+        ) {
+                return criarResposta(HttpStatus.FORBIDDEN, exception.getMessage(), request);
+        }
+
+        @ExceptionHandler(AccessDeniedException.class)
+        public ResponseEntity<ErroResponse> tratarPermissaoNegada(
+                        AccessDeniedException exception,
+                        HttpServletRequest request
+        ) {
+                return criarResposta(HttpStatus.FORBIDDEN, "Acesso negado para este perfil", request);
+        }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<ErroResponse> tratarRecursoNaoEncontrado(

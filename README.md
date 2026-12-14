@@ -5,7 +5,8 @@ API REST para gerenciamento de chamados de suporte, setores, categorias, usuári
 ## Stack
 
 - Java 21 e Spring Boot 4
-- Maven, Spring Web, Spring Data JPA e Bean Validation
+- Maven, Spring Web, Spring Data JPA, Bean Validation e MapStruct
+- Spring Security com JWT stateless e senhas BCrypt
 - PostgreSQL 16, Flyway e Hibernate
 - Docker Compose para executar a API e o banco
 
@@ -24,7 +25,7 @@ flowchart LR
     Flyway --> PostgreSQL
 ```
 
-Pacotes: `controller`, `service`, `repository`, `model`, `dto` e `exception`.
+Pacotes: `controller`, `service`, `repository`, `model`, `dto`, `mapper`, `security` e `exception`.
 
 ## Executar
 
@@ -47,8 +48,16 @@ O Compose usa defaults de desenvolvimento, portanto não exige `.env` para uma p
 | `DB_NAME` | `chamados` | Banco |
 | `DB_USER` | `chamados` no Compose | Usuário do banco |
 | `DB_PASSWORD` | `chamados_local_dev` no Compose | Senha local de desenvolvimento |
+| `JWT_SECRET` | chave local de desenvolvimento no Compose | Chave HMAC do JWT; use valor aleatório com ao menos 32 bytes fora do ambiente local |
+| `JWT_EXPIRATION_MS` | `3600000` | Validade dos tokens em milissegundos |
 
-Os valores de host, porta e nome também têm defaults no `application.properties`. Usuário e senha da conexão Spring não têm defaults nessa configuração; o Compose os fornece pelo ambiente.
+Os valores de host, porta e nome também têm defaults no `application.properties`. Usuário e senha da conexão Spring não têm defaults nessa configuração; o Compose os fornece pelo ambiente. O Compose usa um segredo JWT somente para desenvolvimento local; configure `JWT_SECRET` forte antes de compartilhar ou publicar o serviço.
+
+### Acesso inicial
+
+Em uma instalação limpa, a migration V3 cria `admin@chamados.local` com a senha `password`. As contas seed existentes da V2 também recebem essa senha para permitir o primeiro login. Essas credenciais são exclusivas para desenvolvimento local; altere-as e substitua `JWT_SECRET` em qualquer ambiente compartilhado.
+
+`POST /auth/registrar` cria sempre um usuário `SOLICITANTE`; `POST /auth/login` retorna `token`, `tipoToken`, `expiraEm` (segundos) e `perfil`. Envie o JWT nas demais requisições com `Authorization: Bearer <token>`. O arquivo [requests.http](requests.http) contém logins e um fluxo completo para os três perfis.
 
 Para encerrar sem apagar os dados persistidos: `docker compose down`. Evite `docker compose down -v` se quiser conservar o volume do PostgreSQL.
 
@@ -56,56 +65,54 @@ Para encerrar sem apagar os dados persistidos: `docker compose down`. Evite `doc
 
 Todas as listagens são paginadas com `page`, `size` e `sort`; o padrão é 10 itens e o máximo é 50. Os filtros de listagem podem ser combinados.
 
-| Método e rota | Sucesso | Descrição |
+| Método e rota | Acesso | Descrição |
 | --- | --- | --- |
-| `POST /setores` | 201 | Criar setor |
-| `GET /setores` | 200 | Listar setores; filtro `nome` |
-| `GET /setores/{id}` | 200 | Consultar setor |
-| `PUT /setores/{id}` | 200 | Atualizar setor |
-| `DELETE /setores/{id}` | 204 | Excluir setor sem dependências |
-| `GET /setores/{id}/categorias` | 200 | Categorias do setor |
-| `POST /categorias` | 201 | Criar categoria |
-| `GET /categorias` | 200 | Listar; filtros `nome`, `setorId` |
-| `GET /categorias/{id}` | 200 | Consultar categoria |
-| `PUT /categorias/{id}` | 200 | Atualizar categoria |
-| `DELETE /categorias/{id}` | 204 | Excluir categoria sem chamados |
-| `POST /usuarios` | 201 | Criar usuário |
-| `GET /usuarios` | 200 | Listar; filtros `nome`, `tipo`, `setorId` |
-| `GET /usuarios/{id}` | 200 | Consultar usuário |
-| `PUT /usuarios/{id}` | 200 | Atualizar usuário |
-| `GET /usuarios/{id}/chamados` | 200 | Chamados abertos pelo solicitante ou atribuídos ao técnico; filtro `status` |
-| `POST /chamados` | 201 | Abrir chamado |
-| `GET /chamados` | 200 | Listar chamados; filtros `status`, `prioridade`, `setorId`, `categoriaId`, `solicitanteId`, `tecnicoId`, `dataInicio`, `dataFim` |
-| `GET /chamados/{id}` | 200 | Consultar detalhes e interações |
-| `PATCH /chamados/{id}/assumir` | 200 | Técnico assume chamado |
-| `PATCH /chamados/{id}/resolver` | 200 | Técnico atribuído resolve chamado |
-| `PATCH /chamados/{id}/cancelar` | 200 | Solicitante cancela chamado |
-| `POST /chamados/{id}/interacoes` | 201 | Solicitante ou técnico atribuído registra interação |
+| `POST /auth/registrar` | Público | Registrar solicitante; retorna 201 |
+| `POST /auth/login` | Público | Autenticar e obter JWT; retorna 200 |
+| `/setores/**`, `/categorias/**` | ADMIN | CRUD e listagens paginadas |
+| `/usuarios/**` | ADMIN | Cadastrar, editar, desativar e consultar técnicos/usuários |
+| `GET /usuarios/{id}/chamados` | ADMIN ou próprio usuário | Chamados do solicitante ou técnico autenticado |
+| `POST /chamados` | SOLICITANTE | Abrir chamado; o dono vem do token |
+| `GET /chamados`, `GET /chamados/{id}` | ADMIN, SOLICITANTE, TECNICO | Admin vê todos; solicitante vê os próprios; técnico vê o próprio setor |
+| `PATCH /chamados/{id}/assumir` | TECNICO | Assumir chamado ABERTO do seu setor |
+| `PATCH /chamados/{id}/resolver` | TECNICO atribuído | Resolver chamado em atendimento |
+| `PATCH /chamados/{id}/cancelar` | SOLICITANTE dono | Cancelar chamado ABERTO próprio |
+| `POST /chamados/{id}/interacoes` | SOLICITANTE dono ou TECNICO atribuído | Registrar interação |
 
-Erros padronizados em JSON: `400` dados/filtros inválidos, `404` recurso ausente, `409` conflito ou regra de negócio, `500` erro interno sem stack trace na resposta.
+Erros padronizados em JSON (`timestamp`, `status`, `mensagem`, `caminho`): `400` dados/filtros inválidos, `401` token ausente/inválido ou credenciais incorretas, `403` perfil/dono/setor sem permissão, `404` recurso ausente, `409` conflito ou transição de estado inválida, `500` erro interno sem stack trace na resposta.
 
 ## Exemplos
 
-Criar um setor:
+Login de administrador:
 
 ```bash
-curl -i -X POST http://localhost:8080/setores \
+curl -s -X POST http://localhost:8080/auth/login \
 	-H 'Content-Type: application/json' \
-	-d '{"nome":"Suporte de TI","sigla":"STI"}'
+	-d '{"email":"admin@chamados.local","senha":"password"}'
 ```
 
-Abrir um chamado usando os dados iniciais de um banco criado do zero:
+Registro público de solicitante:
+
+```bash
+curl -i -X POST http://localhost:8080/auth/registrar \
+	-H 'Content-Type: application/json' \
+	-d '{"nome":"Ana Silva","email":"ana.nova@example.edu.br","matricula":"20269999","senha":"senha-segura-123"}'
+```
+
+Abrir um chamado com a identidade extraída do token:
 
 ```bash
 curl -i -X POST http://localhost:8080/chamados \
+	-H 'Authorization: Bearer <TOKEN_SOLICITANTE>' \
 	-H 'Content-Type: application/json' \
-	-d '{"titulo":"Falha no Wi-Fi","descricao":"Sem conexao no laboratorio","local":"Lab 1","prioridade":"ALTA","solicitanteId":1,"categoriaId":1}'
+	-d '{"titulo":"Falha no Wi-Fi","descricao":"Sem conexao no laboratorio","local":"Lab 1","prioridade":"ALTA","categoriaId":1}'
 ```
 
 Combinar filtros, paginação e ordenação:
 
 ```bash
-curl -i 'http://localhost:8080/chamados?status=ABERTO&prioridade=ALTA&setorId=1&categoriaId=1&solicitanteId=1&page=0&size=10&sort=dataAbertura,desc'
+curl -i 'http://localhost:8080/chamados?status=ABERTO&prioridade=ALTA&setorId=1&categoriaId=1&page=0&size=10&sort=dataAbertura,desc' \
+	-H 'Authorization: Bearer <TOKEN>'
 ```
 
 Exemplo de resposta paginada:
@@ -166,17 +173,17 @@ Exemplos adicionais: um ID inexistente retorna `404`; e-mail/sigla duplicados, e
 
 ## IDs dos dados iniciais
 
-Em uma criação limpa do banco pelas migrations, os IDs são: setores COTIC `1` e MANUT `2`; categorias Rede/Wi-Fi `1`, Equipamentos de TI `2`, Elétrica `3` e Hidráulica `4`; usuários Ana solicitante `1`, Bruno solicitante `2`, Carla técnica `3` e Diego técnico `4`. O arquivo [requests.http](requests.http) usa esses IDs. Volumes já existentes podem ter IDs diferentes; consulte o banco antes de usar os exemplos.
+Em uma criação limpa pelas migrations, os IDs existentes seguem: setores COTIC `1` e MANUT `2`; categorias Rede/Wi-Fi `1`, Equipamentos de TI `2`, Elétrica `3` e Hidráulica `4`; usuários Ana solicitante `1`, Bruno solicitante `2`, Carla técnica `3` e Diego técnico `4`; administrador seed `5`. O arquivo [requests.http](requests.http) usa esses dados. Volumes anteriores podem ter IDs diferentes; consulte o banco antes de usar IDs em chamadas administrativas.
 
 ## Regras de negócio
 
 1. Chamado novo recebe status `ABERTO`, data de abertura do sistema e prioridade `MEDIA` quando não informada.
-2. Somente usuário `SOLICITANTE` pode abrir chamado.
-3. Técnico só assume chamado de categoria pertencente ao seu setor.
+2. Somente usuário `SOLICITANTE` pode abrir chamado; o solicitante é sempre o usuário autenticado.
+3. Técnico lista chamados do próprio setor e só assume chamados `ABERTO` de categoria pertencente ao seu setor.
 4. Apenas o técnico atribuído resolve chamado em atendimento; solução é obrigatória e a resolução registra `dataFechamento`.
 5. Apenas o próprio solicitante cancela chamado aberto; cancelamento também preenche `dataFechamento`.
 6. Chamados `RESOLVIDO` ou `CANCELADO` não aceitam alterações nem interações.
-7. Interações são permitidas ao solicitante ou ao técnico atribuído; sem técnico, somente ao solicitante.
+7. Interações são permitidas ao solicitante dono ou ao técnico atribuído; autor é sempre o usuário autenticado.
 8. Categoria com chamado vinculado não pode ser excluída. Setor com chamados por suas categorias também não; além disso, a exclusão do setor é bloqueada enquanto houver categorias ou usuários associados.
 
 ## Migrations e Flyway
@@ -185,4 +192,4 @@ O Flyway executa as migrations versionadas em `src/main/resources/db/migration` 
 
 Na inicialização, o Flyway valida o checksum das migrations já aplicadas. Se o conteúdo de uma migration aplicada mudar, a validação falha e a aplicação não inicia normalmente. Não edite uma migration aplicada: faça a correção em uma nova versão (`V3__...sql`, `V4__...sql` etc.).
 
-`spring.jpa.hibernate.ddl-auto=update` não é usado em produção porque altera o schema sem histórico versionado e revisão explícita, pode produzir mudanças imprevisíveis, não oferece rollback/auditoria adequada e pode causar perda de dados. O projeto usa `validate`; a evolução do schema é responsabilidade do Flyway.
+`spring.jpa.hibernate.ddl-auto=update` não é usado porque altera o schema sem histórico versionado e revisão explícita, pode produzir mudanças imprevisíveis, não oferece rollback/auditoria adequada e pode causar perda de dados. O projeto usa `validate`; a evolução do schema é responsabilidade do Flyway. A V3 acrescenta senha, estado ativo e perfil ADMIN sem modificar V1 ou V2.

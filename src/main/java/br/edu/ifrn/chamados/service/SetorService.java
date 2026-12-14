@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.SetorRequest;
 import br.edu.ifrn.chamados.dto.SetorResponse;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
+import br.edu.ifrn.chamados.mapper.SetorMapper;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
 import br.edu.ifrn.chamados.repository.ChamadoRepository;
@@ -23,6 +24,7 @@ public class SetorService {
     private final CategoriaRepository categoriaRepository;
     private final ChamadoRepository chamadoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final SetorMapper setorMapper;
 
     @Transactional
     public SetorResponse criar(SetorRequest request) {
@@ -31,21 +33,19 @@ public class SetorService {
             throw new RegraNegocioException("Já existe um setor com a sigla " + sigla);
         }
 
-        Setor setor = new Setor();
-        setor.setNome(request.nome().trim());
-        setor.setSigla(sigla);
-        return SetorResponse.from(setorRepository.save(setor));
+        Setor setor = setorMapper.toEntity(request);
+        return setorMapper.toResponse(setorRepository.save(setor));
     }
 
     @Transactional(readOnly = true)
     public Page<SetorResponse> listar(String nome, Pageable pageable) {
         String filtro = nome == null ? "" : nome.trim();
-        return setorRepository.buscarPorNome(filtro, pageable).map(SetorResponse::from);
+        return setorRepository.buscarPorNome(filtro, pageable).map(setorMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public SetorResponse buscarPorId(Long id) {
-        return SetorResponse.from(buscarEntidade(id));
+        return setorMapper.toResponse(buscarEntidade(id));
     }
 
     @Transactional
@@ -56,9 +56,8 @@ public class SetorService {
             throw new RegraNegocioException("Já existe outro setor com a sigla " + sigla);
         }
 
-        setor.setNome(request.nome().trim());
-        setor.setSigla(sigla);
-        return SetorResponse.from(setorRepository.save(setor));
+        setorMapper.atualizar(request, setor);
+        return setorMapper.toResponse(setorRepository.save(setor));
     }
 
     @Transactional

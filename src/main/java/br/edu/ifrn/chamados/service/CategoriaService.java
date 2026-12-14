@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.CategoriaRequest;
 import br.edu.ifrn.chamados.dto.CategoriaResponse;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
+import br.edu.ifrn.chamados.mapper.CategoriaMapper;
 import br.edu.ifrn.chamados.model.Categoria;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
@@ -22,21 +23,20 @@ public class CategoriaService {
     private final CategoriaRepository categoriaRepository;
     private final ChamadoRepository chamadoRepository;
     private final SetorRepository setorRepository;
+    private final CategoriaMapper categoriaMapper;
 
     @Transactional
     public CategoriaResponse criar(CategoriaRequest request) {
-        Categoria categoria = new Categoria();
-        categoria.setNome(request.nome().trim());
-        categoria.setDescricao(request.descricao());
+        Categoria categoria = categoriaMapper.toEntity(request);
         categoria.setSetor(buscarSetor(request.setorId()));
-        return CategoriaResponse.from(categoriaRepository.save(categoria));
+        return categoriaMapper.toResponse(categoriaRepository.save(categoria));
     }
 
     @Transactional(readOnly = true)
     public Page<CategoriaResponse> listar(String nome, Long setorId, Pageable pageable) {
         String filtro = nome == null ? "" : nome.trim();
         return categoriaRepository.buscarPaginado(filtro, setorId, pageable)
-                .map(CategoriaResponse::from);
+                .map(categoriaMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -49,16 +49,15 @@ public class CategoriaService {
 
     @Transactional(readOnly = true)
     public CategoriaResponse buscarPorId(Long id) {
-        return CategoriaResponse.from(buscarEntidade(id));
+        return categoriaMapper.toResponse(buscarEntidade(id));
     }
 
     @Transactional
     public CategoriaResponse atualizar(Long id, CategoriaRequest request) {
         Categoria categoria = buscarEntidade(id);
-        categoria.setNome(request.nome().trim());
-        categoria.setDescricao(request.descricao());
+        categoriaMapper.atualizar(request, categoria);
         categoria.setSetor(buscarSetor(request.setorId()));
-        return CategoriaResponse.from(categoriaRepository.save(categoria));
+        return categoriaMapper.toResponse(categoriaRepository.save(categoria));
     }
 
     @Transactional

@@ -15,8 +15,6 @@ public record ChamadoRequest(
         @Size(max = 200, message = "Local deve ter no máximo 200 caracteres")
         String local,
         Prioridade prioridade,
-        @NotNull(message = "Solicitante é obrigatório")
-        Long solicitanteId,
         @NotNull(message = "Categoria é obrigatória")
         Long categoriaId
 ) {

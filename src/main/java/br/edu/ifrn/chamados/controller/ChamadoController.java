@@ -3,8 +3,6 @@ package br.edu.ifrn.chamados.controller;
 import br.edu.ifrn.chamados.dto.ChamadoRequest;
 import br.edu.ifrn.chamados.dto.ChamadoResponse;
 import br.edu.ifrn.chamados.dto.ChamadoResumoResponse;
-import br.edu.ifrn.chamados.dto.AssumirChamadoRequest;
-import br.edu.ifrn.chamados.dto.CancelarChamadoRequest;
 import br.edu.ifrn.chamados.dto.PaginaResponse;
 import br.edu.ifrn.chamados.dto.ResolverChamadoRequest;
 import br.edu.ifrn.chamados.dto.InteracaoRequest;
@@ -27,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
+import java.security.Principal;
 import java.time.LocalDate;
 
 @RestController
@@ -37,8 +36,11 @@ public class ChamadoController {
     private final ChamadoService chamadoService;
 
     @PostMapping
-    public ResponseEntity<ChamadoResponse> criar(@Valid @RequestBody ChamadoRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(chamadoService.criar(request));
+    public ResponseEntity<ChamadoResponse> criar(
+            @Valid @RequestBody ChamadoRequest request,
+            Principal principal
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(chamadoService.criar(request, principal.getName()));
     }
 
     @GetMapping
@@ -51,7 +53,8 @@ public class ChamadoController {
             @RequestParam(required = false) Long tecnicoId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
-            Pageable pageable
+            Pageable pageable,
+            Principal principal
     ) {
         return ResponseEntity.ok(PaginaResponse.from(chamadoService.listar(
                 status,
@@ -62,45 +65,42 @@ public class ChamadoController {
                 tecnicoId,
                 dataInicio,
                 dataFim,
-                pageable
+                pageable,
+                principal.getName()
         )));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ChamadoResponse> buscarPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(chamadoService.buscarPorId(id));
+    public ResponseEntity<ChamadoResponse> buscarPorId(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(chamadoService.buscarPorId(id, principal.getName()));
     }
 
     @PostMapping("/{id}/interacoes")
     public ResponseEntity<InteracaoResponse> registrarInteracao(
             @PathVariable Long id,
-            @Valid @RequestBody InteracaoRequest request
+            @Valid @RequestBody InteracaoRequest request,
+            Principal principal
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(chamadoService.registrarInteracao(id, request));
+                .body(chamadoService.registrarInteracao(id, request, principal.getName()));
     }
 
     @PatchMapping("/{id}/assumir")
-    public ResponseEntity<ChamadoResponse> assumir(
-            @PathVariable Long id,
-            @Valid @RequestBody AssumirChamadoRequest request
-    ) {
-        return ResponseEntity.ok(chamadoService.assumir(id, request.tecnicoId()));
+    public ResponseEntity<ChamadoResponse> assumir(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(chamadoService.assumir(id, principal.getName()));
     }
 
     @PatchMapping("/{id}/resolver")
     public ResponseEntity<ChamadoResponse> resolver(
             @PathVariable Long id,
-            @Valid @RequestBody ResolverChamadoRequest request
+            @Valid @RequestBody ResolverChamadoRequest request,
+            Principal principal
     ) {
-        return ResponseEntity.ok(chamadoService.resolver(id, request.tecnicoId(), request.solucao()));
+        return ResponseEntity.ok(chamadoService.resolver(id, request.solucao(), principal.getName()));
     }
 
     @PatchMapping("/{id}/cancelar")
-    public ResponseEntity<ChamadoResponse> cancelar(
-            @PathVariable Long id,
-            @Valid @RequestBody CancelarChamadoRequest request
-    ) {
-        return ResponseEntity.ok(chamadoService.cancelar(id, request.solicitanteId()));
+    public ResponseEntity<ChamadoResponse> cancelar(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(chamadoService.cancelar(id, principal.getName()));
     }
 }

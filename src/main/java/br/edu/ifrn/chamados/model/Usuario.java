@@ -12,6 +12,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,7 +26,7 @@ import lombok.Setter;
 @Table(name = "usuario", uniqueConstraints = {
         @UniqueConstraint(name = "uk_usuario_email", columnNames = "email")
 })
-public class Usuario {
+public class Usuario implements UserDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,6 +38,9 @@ public class Usuario {
     @Column(nullable = false, length = 255)
     private String email;
 
+    @Column(nullable = false, length = 100)
+    private String senha;
+
     @Column(nullable = false, length = 50)
     private String matricula;
 
@@ -45,4 +51,27 @@ public class Usuario {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "setor_id")
     private Setor setor;
+
+    @Column(nullable = false)
+    private boolean ativo = true;
+
+    @Override
+    public java.util.Collection<? extends GrantedAuthority> getAuthorities() {
+        return java.util.List.of(new SimpleGrantedAuthority("ROLE_" + tipo.name()));
+    }
+
+    @Override
+    public String getPassword() {
+        return senha;
+    }
+
+    @Override
+    public String getUsername() {
+        return email;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return ativo;
+    }
 }

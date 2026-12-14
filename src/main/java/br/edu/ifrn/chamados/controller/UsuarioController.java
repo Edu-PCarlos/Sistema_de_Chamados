@@ -16,10 +16,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/usuarios")
@@ -49,12 +51,15 @@ public class UsuarioController {
     }
 
     @GetMapping("/{id}/chamados")
-    public ResponseEntity<PaginaResponse<ChamadoResumoResponse>> listarChamados(
+        public ResponseEntity<PaginaResponse<ChamadoResumoResponse>> listarChamados(
             @PathVariable Long id,
             @RequestParam(required = false) StatusChamado status,
-            Pageable pageable
+            Pageable pageable,
+            Principal principal
     ) {
-        return ResponseEntity.ok(PaginaResponse.from(usuarioService.listarChamados(id, status, pageable)));
+        return ResponseEntity.ok(PaginaResponse.from(
+            usuarioService.listarChamados(id, status, pageable, principal.getName())
+        ));
     }
 
     @PutMapping("/{id}")
@@ -63,5 +68,10 @@ public class UsuarioController {
             @Valid @RequestBody UsuarioRequest request
     ) {
         return ResponseEntity.ok(usuarioService.atualizar(id, request));
+    }
+
+    @PatchMapping("/{id}/desativar")
+    public ResponseEntity<UsuarioResponse> desativar(@PathVariable Long id) {
+        return ResponseEntity.ok(usuarioService.desativar(id));
     }
 }

@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.model.TipoUsuario;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public record UsuarioRequest(
         @NotBlank(message = "Nome do usuário é obrigatório")
@@ -15,6 +16,8 @@ public record UsuarioRequest(
         String matricula,
         @NotNull(message = "Tipo do usuário é obrigatório")
         TipoUsuario tipo,
-        Long setorId
+        Long setorId,
+        @Size(min = 8, message = "Senha deve ter ao menos 8 caracteres")
+        String senha
 ) {
 }
