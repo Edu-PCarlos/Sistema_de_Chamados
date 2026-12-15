@@ -16,8 +16,9 @@ public record ChamadoResponse(
         LocalDateTime dataAbertura,
         LocalDateTime dataFechamento,
         String solucao,
-        UsuarioResponse solicitante,
-        CategoriaResponse categoria,
-        UsuarioResponse tecnico,
+        String categoriaNome,
+        String setorSigla,
+        String solicitanteNome,
+        String tecnicoNome,
         List<InteracaoResponse> interacoes
 ) { }

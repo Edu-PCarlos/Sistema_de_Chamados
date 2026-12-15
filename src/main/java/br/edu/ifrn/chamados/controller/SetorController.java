@@ -7,6 +7,7 @@ import br.edu.ifrn.chamados.dto.SetorResponse;
 import br.edu.ifrn.chamados.service.CategoriaService;
 import br.edu.ifrn.chamados.service.SetorService;
 import jakarta.validation.Valid;
+import org.springframework.validation.annotation.Validated;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -30,7 +31,9 @@ public class SetorController {
     private final CategoriaService categoriaService;
 
     @PostMapping
-    public ResponseEntity<SetorResponse> criar(@Valid @RequestBody SetorRequest request) {
+        public ResponseEntity<SetorResponse> criar(
+            @Validated(SetorRequest.Criacao.class) @RequestBody SetorRequest request
+        ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(setorService.criar(request));
     }
 

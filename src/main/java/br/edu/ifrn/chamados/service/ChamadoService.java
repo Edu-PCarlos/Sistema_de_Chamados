@@ -46,8 +46,7 @@ public class ChamadoService {
         private final InteracaoMapper interacaoMapper;
 
     @Transactional
-        public ChamadoResponse criar(ChamadoRequest request, String emailAutenticado) {
-                Usuario solicitante = buscarUsuarioAutenticado(emailAutenticado);
+        public ChamadoResponse criar(ChamadoRequest request, Usuario solicitante) {
                 exigirPerfil(solicitante, TipoUsuario.SOLICITANTE);
 
                 Categoria categoria = categoriaRepository.findById(request.categoriaId())
@@ -75,18 +74,14 @@ public class ChamadoService {
                         LocalDate dataInicio,
                         LocalDate dataFim,
                         Pageable pageable,
-                        String emailAutenticado
+                        Usuario ator
         ) {
-                Usuario ator = buscarUsuarioAutenticado(emailAutenticado);
                 if (ator.getTipo() == TipoUsuario.SOLICITANTE) {
-                        if (solicitanteId != null && !solicitanteId.equals(ator.getId())) {
-                                throw new AcessoNegadoException("Solicitantes só podem consultar os próprios chamados");
-                        }
                         solicitanteId = ator.getId();
                 } else if (ator.getTipo() == TipoUsuario.TECNICO) {
                         Long setorDoTecnico = ator.getSetor() == null ? null : ator.getSetor().getId();
-                        if (setorDoTecnico == null || (setorId != null && !setorId.equals(setorDoTecnico))) {
-                                throw new AcessoNegadoException("Técnicos só podem consultar chamados do próprio setor");
+                        if (setorDoTecnico == null) {
+                                throw new RegraNegocioException("Técnico autenticado precisa estar vinculado a um setor");
                         }
                         setorId = setorDoTecnico;
                 }
@@ -123,16 +118,15 @@ public class ChamadoService {
         }
 
         @Transactional(readOnly = true)
-        public ChamadoResponse buscarPorId(Long id, String emailAutenticado) {
+        public ChamadoResponse buscarPorId(Long id, Usuario ator) {
                 Chamado chamado = buscarEntidade(id);
-                validarAcessoChamado(chamado, buscarUsuarioAutenticado(emailAutenticado));
+                validarAcessoChamado(chamado, ator);
                 return chamadoMapper.toResponse(chamado);
         }
 
         @Transactional
-        public InteracaoResponse registrarInteracao(Long chamadoId, InteracaoRequest request, String emailAutenticado) {
+        public InteracaoResponse registrarInteracao(Long chamadoId, InteracaoRequest request, Usuario autor) {
                 Chamado chamado = buscarEntidade(chamadoId);
-                Usuario autor = buscarUsuarioAutenticado(emailAutenticado);
                 validarAcessoChamado(chamado, autor);
                 validarNaoFinalizado(chamado);
 
@@ -156,9 +150,8 @@ public class ChamadoService {
                         Long usuarioId,
                         StatusChamado status,
                         Pageable pageable,
-                        String emailAutenticado
+                        Usuario ator
         ) {
-                Usuario ator = buscarUsuarioAutenticado(emailAutenticado);
                 Usuario alvo = buscarUsuario(usuarioId, "Usuário");
                 if (ator.getTipo() != TipoUsuario.ADMIN && !ator.getId().equals(alvo.getId())) {
                         throw new AcessoNegadoException("Usuários só podem consultar os chamados da própria conta");
@@ -168,13 +161,12 @@ public class ChamadoService {
                 }
                 Long solicitanteId = alvo.getTipo() == TipoUsuario.SOLICITANTE ? alvo.getId() : null;
                 Long tecnicoId = alvo.getTipo() == TipoUsuario.TECNICO ? alvo.getId() : null;
-                return listar(status, null, null, null, solicitanteId, tecnicoId, null, null, pageable, emailAutenticado);
+                return listar(status, null, null, null, solicitanteId, tecnicoId, null, null, pageable, ator);
         }
 
         @Transactional
-        public ChamadoResponse assumir(Long chamadoId, String emailAutenticado) {
+        public ChamadoResponse assumir(Long chamadoId, Usuario tecnico) {
                 Chamado chamado = buscarEntidade(chamadoId);
-                Usuario tecnico = buscarUsuarioAutenticado(emailAutenticado);
                 exigirPerfil(tecnico, TipoUsuario.TECNICO);
                 validarAcessoChamado(chamado, tecnico);
                 if (chamado.getStatus() != StatusChamado.ABERTO) {
@@ -188,9 +180,8 @@ public class ChamadoService {
         }
 
         @Transactional
-        public ChamadoResponse resolver(Long chamadoId, String solucao, String emailAutenticado) {
+        public ChamadoResponse resolver(Long chamadoId, String solucao, Usuario tecnico) {
                 Chamado chamado = buscarEntidade(chamadoId);
-                Usuario tecnico = buscarUsuarioAutenticado(emailAutenticado);
                 exigirPerfil(tecnico, TipoUsuario.TECNICO);
                 validarAcessoChamado(chamado, tecnico);
                 validarNaoFinalizado(chamado);
@@ -206,9 +197,8 @@ public class ChamadoService {
         }
 
         @Transactional
-        public ChamadoResponse cancelar(Long chamadoId, String emailAutenticado) {
+        public ChamadoResponse cancelar(Long chamadoId, Usuario solicitante) {
                 Chamado chamado = buscarEntidade(chamadoId);
-                Usuario solicitante = buscarUsuarioAutenticado(emailAutenticado);
                 exigirPerfil(solicitante, TipoUsuario.SOLICITANTE);
                 validarAcessoChamado(chamado, solicitante);
                 validarNaoFinalizado(chamado);
@@ -252,11 +242,6 @@ public class ChamadoService {
                 if (usuario.getTipo() != perfil) {
                         throw new AcessoNegadoException("Esta operação não está disponível para o seu perfil");
                 }
-        }
-
-        private Usuario buscarUsuarioAutenticado(String email) {
-                return usuarioRepository.findByEmail(email)
-                                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário autenticado não encontrado"));
         }
 
         private Usuario buscarUsuario(Long id, String tipo) {

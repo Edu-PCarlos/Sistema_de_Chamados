@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 public record InteracaoResponse(
         Long id,
+        String autorNome,
         String texto,
-        LocalDateTime dataHora,
-        UsuarioResponse autor
+        LocalDateTime dataHora
     ) { }

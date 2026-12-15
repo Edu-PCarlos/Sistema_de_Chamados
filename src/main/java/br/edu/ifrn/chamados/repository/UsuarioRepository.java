@@ -20,20 +20,23 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     boolean existsBySetorId(Long setorId);
 
-        @Query(
+    @Query(
             value = "SELECT DISTINCT u FROM Usuario u LEFT JOIN FETCH u.setor "
-                + "WHERE (:nome = '' OR LOWER(u.nome) LIKE LOWER(CONCAT('%', :nome, '%'))) "
-                + "AND (:tipo IS NULL OR u.tipo = :tipo) "
-                + "AND (:setorId IS NULL OR u.setor.id = :setorId)",
+                    + "WHERE (:nome = '' OR LOWER(u.nome) LIKE LOWER(CONCAT('%', :nome, '%'))) "
+                    + "AND (:tipo IS NULL OR u.tipo = :tipo) "
+                    + "AND (:setorId IS NULL OR u.setor.id = :setorId) "
+                    + "AND (:ativo IS NULL OR u.ativo = :ativo)",
             countQuery = "SELECT COUNT(u) FROM Usuario u "
-                + "WHERE (:nome = '' OR LOWER(u.nome) LIKE LOWER(CONCAT('%', :nome, '%'))) "
-                + "AND (:tipo IS NULL OR u.tipo = :tipo) "
-                + "AND (:setorId IS NULL OR u.setor.id = :setorId)"
-        )
+                    + "WHERE (:nome = '' OR LOWER(u.nome) LIKE LOWER(CONCAT('%', :nome, '%'))) "
+                    + "AND (:tipo IS NULL OR u.tipo = :tipo) "
+                    + "AND (:setorId IS NULL OR u.setor.id = :setorId) "
+                    + "AND (:ativo IS NULL OR u.ativo = :ativo)"
+    )
         Page<Usuario> buscarPaginado(
             @Param("nome") String nome,
             @Param("tipo") TipoUsuario tipo,
             @Param("setorId") Long setorId,
+            @Param("ativo") Boolean ativo,
             Pageable pageable
         );
 }

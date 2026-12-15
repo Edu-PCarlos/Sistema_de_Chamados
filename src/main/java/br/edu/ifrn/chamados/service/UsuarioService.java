@@ -1,8 +1,9 @@
 package br.edu.ifrn.chamados.service;
 
+import br.edu.ifrn.chamados.dto.ChamadoResumoResponse;
+import br.edu.ifrn.chamados.dto.UsuarioAtualizacaoRequest;
 import br.edu.ifrn.chamados.dto.UsuarioRequest;
 import br.edu.ifrn.chamados.dto.UsuarioResponse;
-import br.edu.ifrn.chamados.dto.ChamadoResumoResponse;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.mapper.UsuarioMapper;
@@ -31,33 +32,37 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public UsuarioResponse criar(UsuarioRequest request) {
-        if (request.tipo() != TipoUsuario.TECNICO) {
-            throw new RegraNegocioException("O cadastro administrativo é exclusivo para técnicos");
-        }
-        String email = request.email().trim();
+        String email = request.email().trim().toLowerCase();
         validarEmailDisponivel(email);
-        if (request.senha() == null || request.senha().isBlank()) {
-            throw new RegraNegocioException("Senha é obrigatória para cadastrar um técnico");
-        }
 
         Usuario usuario = usuarioMapper.toEntity(request);
+        usuario.setEmail(email);
         usuario.setSenha(passwordEncoder.encode(request.senha()));
+        usuario.setTipo(TipoUsuario.TECNICO);
         usuario.setAtivo(true);
-        usuario.setSetor(resolverSetor(request.tipo(), request.setorId()));
+        usuario.setSetor(buscarSetor(request.setorId()));
         return usuarioMapper.toResponse(usuarioRepository.save(usuario));
     }
 
     @Transactional(readOnly = true)
-    public Page<UsuarioResponse> listar(String nome, TipoUsuario tipo, Long setorId, Pageable pageable) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<UsuarioResponse> listar(String nome, TipoUsuario tipo, Long setorId, Boolean ativo, Pageable pageable) {
         String filtro = nome == null ? "" : nome.trim();
-        return usuarioRepository.buscarPaginado(filtro, tipo, setorId, pageable)
-            .map(usuarioMapper::toResponse);
+        return usuarioRepository.buscarPaginado(filtro, tipo, setorId, ativo, pageable)
+                .map(usuarioMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public UsuarioResponse buscarPorId(Long id) {
         return usuarioMapper.toResponse(buscarEntidade(id));
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioResponse me(Usuario usuarioAutenticado) {
+        return usuarioMapper.toResponse(usuarioAutenticado);
     }
 
     @Transactional(readOnly = true)
@@ -65,25 +70,24 @@ public class UsuarioService {
             Long usuarioId,
             StatusChamado status,
             Pageable pageable,
-            String emailAutenticado
+            Usuario usuarioAutenticado
     ) {
-        return chamadoService.listarPorUsuario(usuarioId, status, pageable, emailAutenticado);
+        return chamadoService.listarPorUsuario(usuarioId, status, pageable, usuarioAutenticado);
     }
 
     @Transactional
-    public UsuarioResponse atualizar(Long id, UsuarioRequest request) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public UsuarioResponse atualizar(Long id, UsuarioAtualizacaoRequest request) {
         Usuario usuario = buscarEntidade(id);
-        if (usuario.getTipo() != TipoUsuario.TECNICO || request.tipo() != TipoUsuario.TECNICO) {
+        if (usuario.getTipo() != TipoUsuario.TECNICO) {
             throw new RegraNegocioException("A edição administrativa é exclusiva para técnicos");
-        }
-        String email = request.email().trim();
-        if (usuarioRepository.existsByEmailAndIdNot(email, id)) {
-            throw new RegraNegocioException("Já existe outro usuário com o e-mail " + email);
         }
 
         usuarioMapper.atualizar(request, usuario);
-        usuario.setSetor(resolverSetor(request.tipo(), request.setorId()));
-        if (request.senha() != null && !request.senha().isBlank()) {
+        if (request.setorId() != null) {
+            usuario.setSetor(buscarSetor(request.setorId()));
+        }
+        if (request.senha() != null) {
             usuario.setSenha(passwordEncoder.encode(request.senha()));
         }
         return usuarioMapper.toResponse(usuarioRepository.save(usuario));
@@ -100,21 +104,26 @@ public class UsuarioService {
         return usuarioMapper.toResponse(usuario);
     }
 
-    private Setor resolverSetor(TipoUsuario tipo, Long setorId) {
-        if (tipo == TipoUsuario.SOLICITANTE) {
-            return null;
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public UsuarioResponse ativar(Long id) {
+        Usuario usuario = buscarEntidade(id);
+        if (usuario.getTipo() != TipoUsuario.TECNICO) {
+            throw new RegraNegocioException("Somente técnicos podem ser ativados por esta operação");
         }
-        if (setorId == null) {
-            throw new RegraNegocioException("Setor é obrigatório para usuário do tipo técnico");
-        }
-        return setorRepository.findById(setorId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Setor não encontrado: " + setorId));
+        usuario.setAtivo(true);
+        return usuarioMapper.toResponse(usuario);
     }
 
     private void validarEmailDisponivel(String email) {
         if (usuarioRepository.existsByEmail(email)) {
             throw new RegraNegocioException("Já existe um usuário com o e-mail " + email);
         }
+    }
+
+    private Setor buscarSetor(Long setorId) {
+        return setorRepository.findById(setorId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Setor não encontrado: " + setorId));
     }
 
     private Usuario buscarEntidade(Long id) {

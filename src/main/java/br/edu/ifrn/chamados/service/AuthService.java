@@ -11,7 +11,8 @@ import br.edu.ifrn.chamados.model.Usuario;
 import br.edu.ifrn.chamados.repository.UsuarioRepository;
 import br.edu.ifrn.chamados.security.JwtService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class AuthService {
     private final UsuarioMapper usuarioMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuthenticationManager authenticationManager;
 
     @Transactional
     public UsuarioResponse registrar(RegistroRequest request) {
@@ -43,12 +45,17 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public TokenResponse login(LoginRequest request) {
-        Usuario usuario = usuarioRepository.findByEmail(request.email().trim().toLowerCase())
-                .orElseThrow(() -> new BadCredentialsException("Credenciais inválidas"));
-        if (!usuario.isEnabled() || !passwordEncoder.matches(request.senha(), usuario.getSenha())) {
-            throw new BadCredentialsException("Credenciais inválidas");
-        }
-        return new TokenResponse(jwtService.emitir(usuario), "Bearer", jwtService.getExpiracaoSegundos(),
-                usuario.getTipo());
+        String email = request.email().trim().toLowerCase();
+        var autenticao = authenticationManager.authenticate(
+            new UsernamePasswordAuthenticationToken(email, request.senha())
+        );
+        Usuario usuario = (Usuario) autenticao.getPrincipal();
+        return new TokenResponse(
+            jwtService.emitir(usuario),
+            "Bearer",
+            jwtService.getExpiracaoSegundos(),
+            usuario.getTipo(),
+            usuario.getEmail()
+        );
     }
 }

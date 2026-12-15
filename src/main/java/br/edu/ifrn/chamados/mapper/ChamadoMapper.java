@@ -11,17 +11,25 @@ import org.mapstruct.Named;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring", uses = {UsuarioMapper.class, CategoriaMapper.class, InteracaoMapper.class})
+@Mapper(componentModel = "spring", uses = InteracaoMapper.class)
 public interface ChamadoMapper {
 
+    @Mapping(target = "categoriaNome", source = "categoria.nome")
+    @Mapping(target = "setorSigla", source = "categoria.setor.sigla")
+    @Mapping(target = "solicitanteNome", source = "solicitante.nome")
+    @Mapping(target = "tecnicoNome", source = "tecnico.nome")
+    @Mapping(target = "interacoes", source = "interacoes")
     ChamadoResponse toResponse(Chamado chamado);
 
-    List<ChamadoResponse> toResponses(List<Chamado> chamados);
+    List<ChamadoResponse> toResponseList(List<Chamado> chamados);
 
     @Mapping(target = "categoriaNome", source = "categoria.nome")
+    @Mapping(target = "setorSigla", source = "categoria.setor.sigla")
+    @Mapping(target = "solicitanteNome", source = "solicitante.nome")
+    @Mapping(target = "tecnicoNome", source = "tecnico.nome")
     ChamadoResumoResponse toResumo(Chamado chamado);
 
-    List<ChamadoResumoResponse> toResumos(List<Chamado> chamados);
+    List<ChamadoResumoResponse> toResumoList(List<Chamado> chamados);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "titulo", source = "titulo", qualifiedByName = "trimChamado")

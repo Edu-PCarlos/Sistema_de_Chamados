@@ -4,5 +4,7 @@ public record CategoriaResponse(
         Long id,
         String nome,
         String descricao,
-        SetorResponse setor
-    ) { }
+    Long setorId,
+    String setorNome,
+    String setorSigla
+) { }

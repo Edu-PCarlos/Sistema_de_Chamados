@@ -51,8 +51,8 @@ public class SetorService {
     @Transactional
     public SetorResponse atualizar(Long id, SetorRequest request) {
         Setor setor = buscarEntidade(id);
-        String sigla = request.sigla().trim();
-        if (setorRepository.existsBySiglaAndIdNot(sigla, id)) {
+        String sigla = request.sigla() == null ? null : request.sigla().trim();
+        if (sigla != null && setorRepository.existsBySiglaAndIdNot(sigla, id)) {
             throw new RegraNegocioException("Já existe outro setor com a sigla " + sigla);
         }
 

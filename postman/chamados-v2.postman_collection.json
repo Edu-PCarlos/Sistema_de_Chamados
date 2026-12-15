@@ -1,0 +1,355 @@
+{
+  "info": {
+    "_postman_id": "4e349f25-b01d-4c50-a687-b2d94fa9c17b",
+    "name": "Sistema de Chamados - V2",
+    "description": "Fluxos de autenticação, autorização, chamados e administração de usuários.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "tokenAdmin", "value": "", "type": "string" },
+    { "key": "tokenSolicitante", "value": "", "type": "string" },
+    { "key": "tokenSolicitanteOutro", "value": "", "type": "string" },
+    { "key": "tokenTecnico", "value": "", "type": "string" },
+    { "key": "tokenTecnicoOutro", "value": "", "type": "string" },
+    { "key": "tokenTecnicoAdmin", "value": "", "type": "string" },
+    { "key": "tokenAdulterado", "value": "", "type": "string" },
+    { "key": "chamadoId", "value": "", "type": "string" },
+    { "key": "chamadoOutroId", "value": "", "type": "string" },
+    { "key": "usuarioOutroId", "value": "2", "type": "string" },
+    { "key": "setorCoticId", "value": "1", "type": "string" },
+    { "key": "setorManutId", "value": "2", "type": "string" },
+    { "key": "categoriaCoticId", "value": "1", "type": "string" },
+    { "key": "categoriaManutId", "value": "3", "type": "string" },
+    { "key": "tecnicoNovoId", "value": "", "type": "string" },
+    { "key": "tecnicoNovoEmail", "value": "", "type": "string" },
+    { "key": "tecnicoNovoSenha", "value": "SenhaTecnico-Postman-2026", "type": "string" },
+    { "key": "setorTesteId", "value": "", "type": "string" },
+    { "key": "categoriaTesteId", "value": "", "type": "string" },
+    { "key": "registroEmail", "value": "", "type": "string" },
+    { "key": "registroSenha", "value": "SenhaSolicitante-Postman-2026", "type": "string" },
+    { "key": "registroMatricula", "value": "", "type": "string" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.response.code !== 204) {",
+          "  var body = pm.response.json();",
+          "  var containsSensitiveData = (value) => {",
+          "    if (Array.isArray(value)) return value.some(containsSensitiveData);",
+          "    if (value && typeof value === 'object') {",
+          "      if (Object.prototype.hasOwnProperty.call(value, 'senha')) return true;",
+          "      return Object.values(value).some(containsSensitiveData);",
+          "    }",
+          "    return typeof value === 'string' && /^\\$2[aby]\\$\\d{2}\\$/.test(value);",
+          "  };",
+          "  pm.test('Resposta não expõe senha nem hash BCrypt', () => pm.expect(containsSensitiveData(body)).to.eql(false));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Autenticação",
+      "item": [
+        {
+          "name": "Registrar solicitante de teste",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["var stamp = Date.now();", "pm.collectionVariables.set('registroEmail', `postman.${stamp}@example.edu.br`);", "pm.collectionVariables.set('registroMatricula', `P${String(stamp).slice(-10)}`);"] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Registro retorna 201 como SOLICITANTE', () => {", "  pm.response.to.have.status(201);", "  pm.expect(pm.response.json().tipo).to.eql('SOLICITANTE');", "});"] } }
+          ],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Solicitante Postman\",\n  \"email\": \"{{registroEmail}}\",\n  \"matricula\": \"{{registroMatricula}}\",\n  \"senha\": \"{{registroSenha}}\",\n  \"tipo\": \"ADMIN\",\n  \"setorId\": 999999\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/registrar" },
+          "response": []
+        },
+        {
+          "name": "Login ADMIN seed",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('ADMIN autenticado', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenAdmin', pm.response.json().token);", "pm.expect(pm.response.json().tipo).to.eql('Bearer');", "pm.expect(pm.response.json().perfil).to.eql('ADMIN');", "pm.expect(pm.response.json().email).to.eql('admin@chamados.local');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@chamados.local\",\n  \"senha\": \"password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "Login TECNICO seed COTIC",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login técnico seed', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenTecnico', pm.response.json().token);", "pm.expect(pm.response.json().perfil).to.eql('TECNICO');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"carla.souza@example.edu.br\",\n  \"senha\": \"password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "Login TECNICO seed MANUT",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login técnico de outro setor', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenTecnicoOutro', pm.response.json().token);", "pm.expect(pm.response.json().perfil).to.eql('TECNICO');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"diego.lima@example.edu.br\",\n  \"senha\": \"password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "Login SOLICITANTE seed Ana",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login solicitante seed', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenSolicitante', pm.response.json().token);", "pm.expect(pm.response.json().perfil).to.eql('SOLICITANTE');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"ana.silva@example.edu.br\",\n  \"senha\": \"password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "Login SOLICITANTE seed Bruno",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login segundo solicitante seed', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenSolicitanteOutro', pm.response.json().token);", "pm.expect(pm.response.json().perfil).to.eql('SOLICITANTE');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"bruno.costa@example.edu.br\",\n  \"senha\": \"password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Fluxo completo",
+      "item": [
+        {
+          "name": "1. Registrar solicitante",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["var stamp = Date.now();", "pm.collectionVariables.set('registroEmail', `fluxo.${stamp}@example.edu.br`);", "pm.collectionVariables.set('registroMatricula', `F${String(stamp).slice(-10)}`);"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Solicitante registrado', () => pm.response.to.have.status(201));", "pm.expect(pm.response.json().tipo).to.eql('SOLICITANTE');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Solicitante do fluxo\",\n  \"email\": \"{{registroEmail}}\",\n  \"matricula\": \"{{registroMatricula}}\",\n  \"senha\": \"{{registroSenha}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/registrar" },
+          "response": []
+        },
+        {
+          "name": "2. Login do solicitante registrado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login do solicitante registrado', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenSolicitante', pm.response.json().token);", "pm.expect(pm.response.json().perfil).to.eql('SOLICITANTE');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{registroEmail}}\",\n  \"senha\": \"{{registroSenha}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "3. Abrir chamado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chamado aberto', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('chamadoId', String(pm.response.json().id));", "pm.expect(pm.response.json().status).to.eql('ABERTO');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"Fluxo Postman {{registroMatricula}}\",\n  \"descricao\": \"Chamado de teste de ponta a ponta\",\n  \"local\": \"Laboratório 1\",\n  \"prioridade\": \"MEDIA\",\n  \"categoriaId\": {{categoriaCoticId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados" },
+          "response": []
+        },
+        {
+          "name": "4. Técnico assume chamado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Técnico assumiu chamado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql('EM_ATENDIMENTO');"] } }],
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{tokenTecnico}}" }], "url": "{{baseUrl}}/chamados/{{chamadoId}}/assumir" },
+          "response": []
+        },
+        {
+          "name": "5. Registrar interação do solicitante",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Interação do dono registrada', () => pm.response.to.have.status(201));", "pm.expect(pm.response.json().autorNome).to.eql('Solicitante do fluxo');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"texto\": \"Interação registrada pelo dono do chamado\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados/{{chamadoId}}/interacoes" },
+          "response": []
+        },
+        {
+          "name": "6. Encerrar com solução",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chamado resolvido', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql('RESOLVIDO');", "pm.expect(pm.response.json().solucao).to.eql('Solução aplicada no fluxo Postman.');"] } }],
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{tokenTecnico}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"solucao\": \"Solução aplicada no fluxo Postman.\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados/{{chamadoId}}/resolver" },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Descobrir IDs dos setores seed",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Setores seed disponíveis', () => pm.response.to.have.status(200));", "var sectors = pm.response.json().content;", "var cotic = sectors.find((item) => item.sigla === 'COTIC');", "var manut = sectors.find((item) => item.sigla === 'MANUT');", "pm.expect(cotic).to.exist; pm.expect(manut).to.exist;", "pm.collectionVariables.set('setorCoticId', String(cotic.id));", "pm.collectionVariables.set('setorManutId', String(manut.id));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/setores?page=0&size=50" },
+          "response": []
+        },
+        {
+          "name": "Descobrir categoria COTIC",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Categorias COTIC disponíveis', () => pm.response.to.have.status(200));", "var item = pm.response.json().content.find((category) => category.nome === 'Rede/Wi-Fi');", "pm.expect(item).to.exist;", "pm.collectionVariables.set('categoriaCoticId', String(item.id));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/categorias?setorId={{setorCoticId}}&page=0&size=50" },
+          "response": []
+        },
+        {
+          "name": "Descobrir categoria MANUT",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Categorias MANUT disponíveis', () => pm.response.to.have.status(200));", "var item = pm.response.json().content[0];", "pm.expect(item).to.exist;", "pm.collectionVariables.set('categoriaManutId', String(item.id));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/categorias?setorId={{setorManutId}}&page=0&size=50" },
+          "response": []
+        },
+        {
+          "name": "Criar setor de teste",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["var stamp = Date.now().toString().slice(-7);", "pm.collectionVariables.set('setorTesteNome', `Setor QA ${stamp}`);", "pm.collectionVariables.set('setorTesteSigla', `Q${stamp}`);"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Setor criado', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('setorTesteId', String(pm.response.json().id));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"{{setorTesteNome}}\",\n  \"sigla\": \"{{setorTesteSigla}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/setores" },
+          "response": []
+        },
+        {
+          "name": "Editar setor de teste",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Setor atualizado', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"{{setorTesteNome}} Atualizado\",\n  \"sigla\": \"{{setorTesteSigla}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/setores/{{setorTesteId}}" },
+          "response": []
+        },
+        {
+          "name": "Excluir setor de teste",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Setor excluído', () => pm.response.to.have.status(204));"] } }],
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/setores/{{setorTesteId}}" },
+          "response": []
+        },
+        {
+          "name": "Criar categoria de teste",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('categoriaTesteNome', `Categoria QA ${Date.now()}`);"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Categoria criada', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('categoriaTesteId', String(pm.response.json().id));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"{{categoriaTesteNome}}\",\n  \"descricao\": \"Categoria temporária do Postman\",\n  \"setorId\": {{setorCoticId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/categorias" },
+          "response": []
+        },
+        {
+          "name": "Editar categoria de teste",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Categoria atualizada', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"{{categoriaTesteNome}} Atualizada\",\n  \"descricao\": \"Descrição atualizada\",\n  \"setorId\": {{setorCoticId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/categorias/{{categoriaTesteId}}" },
+          "response": []
+        },
+        {
+          "name": "Excluir categoria de teste",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Categoria excluída', () => pm.response.to.have.status(204));"] } }],
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/categorias/{{categoriaTesteId}}" },
+          "response": []
+        },
+        {
+          "name": "Cadastrar técnico administrativo",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["var stamp = Date.now();", "pm.collectionVariables.set('tecnicoNovoEmail', `tecnico.postman.${stamp}@example.edu.br`);"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Técnico cadastrado', () => pm.response.to.have.status(201));", "pm.expect(pm.response.json().tipo).to.eql('TECNICO');", "pm.collectionVariables.set('tecnicoNovoId', String(pm.response.json().id));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Técnico Postman\",\n  \"email\": \"{{tecnicoNovoEmail}}\",\n  \"matricula\": \"TPOSTMAN\",\n  \"senha\": \"{{tecnicoNovoSenha}}\",\n  \"setorId\": {{setorCoticId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/usuarios" },
+          "response": []
+        },
+        {
+          "name": "Login do técnico criado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login do técnico cadastrado', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenTecnicoAdmin', pm.response.json().token);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{tecnicoNovoEmail}}\",\n  \"senha\": \"{{tecnicoNovoSenha}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "Editar técnico parcialmente",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Técnico atualizado', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Técnico Postman Atualizado\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/usuarios/{{tecnicoNovoId}}" },
+          "response": []
+        },
+        {
+          "name": "Desativar técnico criado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Técnico desativado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().ativo).to.eql(false);"] } }],
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/usuarios/{{tecnicoNovoId}}/desativar" },
+          "response": []
+        },
+        {
+          "name": "Token do técnico desativado retorna 401",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Token de técnico desativado rejeitado', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenTecnicoAdmin}}" }], "url": "{{baseUrl}}/usuarios/me" },
+          "response": []
+        },
+        {
+          "name": "Técnico desativado não pode logar",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login de técnico desativado retorna 401', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{tecnicoNovoEmail}}\",\n  \"senha\": \"{{tecnicoNovoSenha}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
+          "name": "Reativar técnico criado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Técnico reativado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().ativo).to.eql(true);"] } }],
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/usuarios/{{tecnicoNovoId}}/ativar" },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Casos negativos",
+      "item": [
+        {
+          "name": "Sem token retorna 401 JSON",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sem token retorna 401 JSON', () => {", "  pm.response.to.have.status(401);", "  var error = pm.response.json();", "  pm.expect(error.status).to.eql(401);", "  pm.expect(error.timestamp).to.be.a('string');", "  pm.expect(error.caminho).to.eql('/chamados');", "});"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/chamados" },
+          "response": []
+        },
+        {
+          "name": "Token adulterado retorna 401",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["var parts = pm.collectionVariables.get('tokenAdmin').split('.');", "var signature = parts[2];", "var first = signature.charAt(0) === 'A' ? 'B' : 'A';", "pm.collectionVariables.set('tokenAdulterado', parts[0] + '.' + parts[1] + '.' + first + signature.slice(1));"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Token adulterado retorna 401', () => pm.response.to.have.status(401));", "pm.expect(pm.response.json().caminho).to.eql('/chamados');"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdulterado}}" }], "url": "{{baseUrl}}/chamados" },
+          "response": []
+        },
+        {
+          "name": "SOLICITANTE não pode criar setor",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Perfil errado retorna 403', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().status).to.eql(403);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Setor proibido\",\n  \"sigla\": \"PRB\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/setores" },
+          "response": []
+        },
+        {
+          "name": "Preparar chamado de outro solicitante",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chamado externo criado', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('chamadoOutroId', String(pm.response.json().id));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitanteOutro}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"Chamado de outro solicitante\",\n  \"descricao\": \"Preparação do caso de dono\",\n  \"local\": \"Sala B\",\n  \"categoriaId\": {{categoriaManutId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados" },
+          "response": []
+        },
+        {
+          "name": "SOLICITANTE não consulta chamado de outro",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chamado de outro usuário retorna 403', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().status).to.eql(403);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }], "url": "{{baseUrl}}/chamados/{{chamadoOutroId}}" },
+          "response": []
+        },
+        {
+          "name": "Técnico de outro setor não assume",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Técnico de outro setor recebe 403', () => pm.response.to.have.status(403));"] } }],
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{tokenTecnicoOutro}}" }], "url": "{{baseUrl}}/chamados/{{chamadoId}}/assumir" },
+          "response": []
+        },
+        {
+          "name": "Transição inválida após resolução retorna 409",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Transição inválida retorna 409', () => pm.response.to.have.status(409));", "pm.expect(pm.response.json().status).to.eql(409);"] } }],
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{tokenTecnico}}" }], "url": "{{baseUrl}}/chamados/{{chamadoId}}/assumir" },
+          "response": []
+        },
+        {
+          "name": "Validação de abertura retorna 400",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Validação de chamado retorna 400', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().status).to.eql(400);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"descricao\": \"Título ausente para testar Bean Validation\",\n  \"local\": \"Lab 1\",\n  \"categoriaId\": {{categoriaCoticId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados" },
+          "response": []
+        },
+        {
+          "name": "Chamado inexistente retorna 404",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chamado inexistente retorna 404', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().status).to.eql(404);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/chamados/999999999" },
+          "response": []
+        },
+        {
+          "name": "Interação em chamado alheio retorna 403",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Interação de usuário alheio retorna 403', () => pm.response.to.have.status(403));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"texto\": \"Tentativa de interação em chamado alheio\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados/{{chamadoOutroId}}/interacoes" },
+          "response": []
+        },
+        {
+          "name": "Dono interage no chamado próprio",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Dono registra interação', () => pm.response.to.have.status(201));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitanteOutro}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"texto\": \"Interação do dono do chamado\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados/{{chamadoOutroId}}/interacoes" },
+          "response": []
+        },
+        {
+          "name": "Interação em chamado resolvido retorna 409",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Interação após resolução retorna 409', () => pm.response.to.have.status(409));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"texto\": \"Interação após encerramento\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados/{{chamadoId}}/interacoes" },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Listagens e paginação",
+      "item": [
+        {
+          "name": "ADMIN lista chamados globalmente",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('ADMIN recebe listagem global paginada', () => pm.response.to.have.status(200));", "var page = pm.response.json();", "pm.expect(page.pagina).to.eql(0);", "pm.expect(page.tamanho).to.be.above(0);", "pm.expect(page.totalElementos).to.be.a('number');", "pm.expect(page.content.some((item) => String(item.id) === pm.collectionVariables.get('chamadoId'))).to.eql(true);", "pm.expect(page.content.some((item) => String(item.id) === pm.collectionVariables.get('chamadoOutroId'))).to.eql(true);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/chamados?page=0&size=50&sort=id,desc" },
+          "response": []
+        },
+        {
+          "name": "ADMIN combina filtros e paginação",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Filtros combinados retornam o chamado resolvido', () => pm.response.to.have.status(200));", "var page = pm.response.json();", "pm.expect(page.pagina).to.eql(0);", "pm.expect(page.content.some((item) => String(item.id) === pm.collectionVariables.get('chamadoId'))).to.eql(true);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/chamados?status=RESOLVIDO&prioridade=MEDIA&setorId={{setorCoticId}}&categoriaId={{categoriaCoticId}}&dataInicio=2020-01-01&dataFim=2035-12-31&page=0&size=10&sort=dataAbertura,desc" },
+          "response": []
+        },
+        {
+          "name": "SOLICITANTE lista somente próprios mesmo com filtro falso",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Listagem própria paginada', () => pm.response.to.have.status(200));", "var page = pm.response.json();", "pm.expect(page.pagina).to.eql(0);", "pm.expect(page.content.every((item) => item.solicitanteNome === 'Solicitante do fluxo')).to.eql(true);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }], "url": "{{baseUrl}}/chamados?solicitanteId={{usuarioOutroId}}&page=0&size=10&sort=dataAbertura,desc" },
+          "response": []
+        },
+        {
+          "name": "TECNICO lista somente setor próprio mesmo com filtro falso",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Listagem limitada ao setor do token', () => pm.response.to.have.status(200));", "var page = pm.response.json();", "pm.expect(page.pagina).to.eql(0);", "pm.expect(page.content.every((item) => item.setorSigla === 'COTIC')).to.eql(true);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenTecnico}}" }], "url": "{{baseUrl}}/chamados?setorId={{setorManutId}}&page=0&size=10&sort=dataAbertura,desc" },
+          "response": []
+        },
+        {
+          "name": "ADMIN filtra usuários por ativo",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Listagem de usuários por ativo', () => pm.response.to.have.status(200));", "var page = pm.response.json();", "pm.expect(page.pagina).to.eql(0);", "pm.expect(page.content.every((item) => item.ativo === true)).to.eql(true);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }], "url": "{{baseUrl}}/usuarios?ativo=true&tipo=TECNICO&setorId={{setorCoticId}}&page=0&size=10&sort=nome,asc" },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

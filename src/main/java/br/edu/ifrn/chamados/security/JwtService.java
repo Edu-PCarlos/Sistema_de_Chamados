@@ -21,10 +21,13 @@ public class JwtService {
 
     public JwtService(
             @Value("${security.jwt.secret}") String segredo,
-            @Value("${security.jwt.expiration-ms}") long expiracaoMs
+            @Value("${security.jwt.expiration}") long expiracaoMs
     ) {
         if (segredo.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalArgumentException("JWT_SECRET deve conter pelo menos 32 bytes");
+        }
+        if (expiracaoMs <= 0) {
+            throw new IllegalArgumentException("JWT_EXPIRATION deve ser maior que zero");
         }
         this.chave = Keys.hmacShaKeyFor(segredo.getBytes(StandardCharsets.UTF_8));
         this.expiracaoMs = expiracaoMs;

@@ -56,7 +56,9 @@ public class CategoriaService {
     public CategoriaResponse atualizar(Long id, CategoriaRequest request) {
         Categoria categoria = buscarEntidade(id);
         categoriaMapper.atualizar(request, categoria);
-        categoria.setSetor(buscarSetor(request.setorId()));
+        if (request.setorId() != null) {
+            categoria.setSetor(buscarSetor(request.setorId()));
+        }
         return categoriaMapper.toResponse(categoriaRepository.save(categoria));
     }
 

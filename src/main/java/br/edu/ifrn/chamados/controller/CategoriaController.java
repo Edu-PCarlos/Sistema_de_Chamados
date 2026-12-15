@@ -5,6 +5,7 @@ import br.edu.ifrn.chamados.dto.CategoriaResponse;
 import br.edu.ifrn.chamados.dto.PaginaResponse;
 import br.edu.ifrn.chamados.service.CategoriaService;
 import jakarta.validation.Valid;
+import org.springframework.validation.annotation.Validated;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -27,7 +28,9 @@ public class CategoriaController {
     private final CategoriaService categoriaService;
 
     @PostMapping
-    public ResponseEntity<CategoriaResponse> criar(@Valid @RequestBody CategoriaRequest request) {
+        public ResponseEntity<CategoriaResponse> criar(
+            @Validated(CategoriaRequest.Criacao.class) @RequestBody CategoriaRequest request
+        ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoriaService.criar(request));
     }
 

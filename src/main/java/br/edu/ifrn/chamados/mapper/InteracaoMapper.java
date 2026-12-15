@@ -10,12 +10,13 @@ import org.mapstruct.Named;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring", uses = UsuarioMapper.class)
+@Mapper(componentModel = "spring")
 public interface InteracaoMapper {
 
+    @Mapping(target = "autorNome", source = "autor.nome")
     InteracaoResponse toResponse(Interacao interacao);
 
-    List<InteracaoResponse> toResponses(List<Interacao> interacoes);
+    List<InteracaoResponse> toResponseList(List<Interacao> interacoes);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "texto", source = "texto", qualifiedByName = "trimInteracao")
