@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${DB_USER:-chamados}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-chamados_local_dev}
     volumes:
-      - chamados_postgres_data:/var/lib/postgresql/data
+      - chamados_postgres_data_v2:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -33,4 +33,4 @@ services:
         condition: service_healthy
 
 volumes:
-  chamados_postgres_data:
+  chamados_postgres_data_v2:

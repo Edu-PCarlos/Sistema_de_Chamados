@@ -113,6 +113,12 @@
           "response": []
         },
         {
+          "name": "2a. Login do técnico seed COTIC",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login do técnico COTIC', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('tokenTecnico', pm.response.json().token);", "pm.expect(pm.response.json().perfil).to.eql('TECNICO');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"carla.souza@example.edu.br\",\n  \"senha\": \"password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/auth/login" },
+          "response": []
+        },
+        {
           "name": "3. Abrir chamado",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chamado aberto', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('chamadoId', String(pm.response.json().id));", "pm.expect(pm.response.json().status).to.eql('ABERTO');"] } }],
           "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenSolicitante}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"Fluxo Postman {{registroMatricula}}\",\n  \"descricao\": \"Chamado de teste de ponta a ponta\",\n  \"local\": \"Laboratório 1\",\n  \"prioridade\": \"MEDIA\",\n  \"categoriaId\": {{categoriaCoticId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/chamados" },

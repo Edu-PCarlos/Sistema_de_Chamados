@@ -1,182 +1,74 @@
 # ROTEIRO DE DEMONSTRAÇÃO — 5 MINUTOS (V2)
 
-Fluxo completo usando `curl` contra `http://localhost:8080`.  
-Pré-requisito: `docker compose up --build` já executado e API respondendo.
+Sequência executável em shell Fish contra `http://localhost:8080`, sem `.env`. Use `jq` para extrair os campos JSON. Na primeira execução, a build pode levar mais de cinco minutos; se a rede estiver lenta, construa a imagem antes da apresentação.
 
----
+## 0. Subir a aplicação (0:40)
 
-## Passo 0 — Subir a API (0:30)
-
-```bash
-docker compose up --build
-```
-Aguardar logs mostra `Started ChamadosApplication` e banco saudável.
-
----
-
-## Passo 1 — Login do administrador (0:30)
-
-```bash
-curl -s -X POST http://localhost:8080/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@chamados.local","senha":"password"}'
+```fish
+docker compose up --build -d
+docker compose ps
 ```
 
-**Resposta esperada (200):**
-```json
-{"token":"eyJ...","tipo":"Bearer","expiraEm":3600,"perfil":"ADMIN","email":"admin@chamados.local"}
+Confirme `db` como `healthy` e `api` como `Up`. Se necessário, aguarde `Started ChamadosApplication` em `docker compose logs --tail=40 api`.
+
+## 1. Login dos perfis seed (0:40)
+
+```fish
+set -gx ADMIN_TOKEN (curl -fsS -X POST http://localhost:8080/auth/login -H 'Content-Type: application/json' -d '{"email":"admin@chamados.local","senha":"password"}' | jq -r '.token')
+set -gx SOL_TOKEN (curl -fsS -X POST http://localhost:8080/auth/login -H 'Content-Type: application/json' -d '{"email":"ana.silva@example.edu.br","senha":"password"}' | jq -r '.token')
+set -gx TEC_TOKEN (curl -fsS -X POST http://localhost:8080/auth/login -H 'Content-Type: application/json' -d '{"email":"carla.souza@example.edu.br","senha":"password"}' | jq -r '.token')
 ```
 
-Guarde o valor de `token` na variável `$ADMIN_TOKEN`.
+Os logins são públicos e retornam token JWT e perfil. Não imprima os tokens durante a apresentação.
 
----
+## 2. Solicitante abre chamado (0:35)
 
-## Passo 2 — Login de um solicitante (0:30)
-
-```bash
-curl -s -X POST http://localhost:8080/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"ana.silva@example.edu.br","senha":"password"}'
+```fish
+set OPENED (curl -fsS -X POST http://localhost:8080/chamados -H "Authorization: Bearer $SOL_TOKEN" -H 'Content-Type: application/json' -d '{"titulo":"Falha no Wi-Fi","descricao":"Sem conexão no laboratório.","local":"Lab 1","prioridade":"ALTA","categoriaId":1}')
+set -gx CHAMADO_ID (printf '%s\n' "$OPENED" | jq -r '.id')
+printf '%s\n' "$OPENED" | jq '{id,status,solicitanteNome,categoriaNome}'
 ```
 
-**Resposta esperada (200):** token com `perfil":"SOLICITANTE"`.  
-Guarde em `$SOL_TOKEN`.
+Esperado: HTTP 201 e `status: ABERTO`.
 
----
+## 3. Técnico assume o chamado (0:35)
 
-## Passo 3 — Abrir um chamado (SOLICITANTE) (0:30)
-
-```bash
-curl -s -X POST http://localhost:8080/chamados \
-  -H "Authorization: Bearer $SOL_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"titulo":"Falha no Wi-Fi","descricao":"Sem conexão no laboratório.","local":"Lab 1","prioridade":"ALTA","categoriaId":1}'
+```fish
+curl -fsS -X PATCH "http://localhost:8080/chamados/$CHAMADO_ID/assumir" -H "Authorization: Bearer $TEC_TOKEN" | jq '{id,status,tecnicoNome}'
 ```
 
-**Resposta esperada (201):** `ChamadoResponse` com `status:"ABERTO"`, `solicitanteNome:"Ana Silva"`, `tecnicoNome:null`.  
-Guarde o `id` retornado em `$CHAMADO_ID`.
+Esperado: HTTP 200 e `status: EM_ATENDIMENTO`.
 
----
+## 4. Interação no chamado (0:30)
 
-## Passo 4 — Técnico lista chamados do próprio setor (0:30)
-
-```bash
-curl -s -X GET "http://localhost:8080/chamados?status=ABERTO&setorId=1" \
-  -H "Authorization: Bearer $TEC_TOKEN"
+```fish
+curl -fsS -X POST "http://localhost:8080/chamados/$CHAMADO_ID/interacoes" -H "Authorization: Bearer $SOL_TOKEN" -H 'Content-Type: application/json' -d '{"texto":"Ainda estou sem acesso à rede."}' | jq '{id,texto,autorNome}'
 ```
 
-Onde `$TEC_TOKEN` é o login de `carla.souza@example.edu.br` (TECNICO, setor COTIC = 1).  
-**Resposta esperada (200):** lista paginada contendo o chamado recém-aberto.
+Esperado: HTTP 201 e `autorNome: Ana Silva`.
 
----
+## 5. Técnico encerra com solução (0:35)
 
-## Passo 5 — Técnico assume o chamado (0:30)
-
-```bash
-curl -s -X PATCH "http://localhost:8080/chamados/$CHAMADO_ID/assumir" \
-  -H "Authorization: Bearer $TEC_TOKEN"
+```fish
+curl -fsS -X PATCH "http://localhost:8080/chamados/$CHAMADO_ID/resolver" -H "Authorization: Bearer $TEC_TOKEN" -H 'Content-Type: application/json' -d '{"solucao":"Ponto de acesso reiniciado e conexão restabelecida."}' | jq '{id,status,solucao,dataFechamento}'
 ```
 
-**Resposta esperada (200):** `status:"EM_ATENDIMENTO"`, `tecnicoNome:"Carla Souza"`.
+Esperado: HTTP 200 e `status: RESOLVIDO`.
 
----
+## 6. Acesso negado: sem token (0:20)
 
-## Passo 6 — Técnico registra interação (0:30)
-
-```bash
-curl -s -X POST "http://localhost:8080/chamados/$CHAMADO_ID/interacoes" \
-  -H "Authorization: Bearer $TEC_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"texto":"Estou verificando o ponto de acesso."}'
+```fish
+curl -i http://localhost:8080/chamados
 ```
 
-**Resposta esperada (201):** `InteracaoResponse` com `autorNome:"Carla Souza"`.
+Esperado: HTTP 401 e JSON com `timestamp`, `status`, `mensagem` e `caminho`.
 
----
+## 7. Acesso negado: perfil errado (0:20)
 
-## Passo 7 — Técnico resolve o chamado (0:30)
-
-```bash
-curl -s -X PATCH "http://localhost:8080/chamados/$CHAMADO_ID/resolver" \
-  -H "Authorization: Bearer $TEC_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"solucao":"Ponto de acesso reiniciado e conexão restabelecida."}'
+```fish
+curl -i -X POST http://localhost:8080/setores -H "Authorization: Bearer $SOL_TOKEN" -H 'Content-Type: application/json' -d '{"nome":"Setor indevido","sigla":"NAO"}'
 ```
 
-**Resposta esperada (200):** `status:"RESOLVIDO"`, `dataFechamento` preenchido, `solucao` com o texto.
+Esperado: HTTP 403 e o mesmo formato JSON padronizado. A solicitante está autenticada, mas não autorizada a administrar setores.
 
----
-
-## Passo 8 — Caso de acesso negado: 401 (sem token) (0:30)
-
-```bash
-curl -s -i -X GET http://localhost:8080/chamados
-```
-
-**Resposta esperada (401):**
-```json
-{"timestamp":"...","status":401,"mensagem":"Autenticação necessária ou token inválido","caminho":"/chamados"}
-```
-
----
-
-## Passo 9 — Caso de acesso negado: 403 (perfil inadequado) (0:30)
-
-Solicitante tentando criar um setor (apenas ADMIN):
-
-```bash
-curl -s -i -X POST http://localhost:8080/setores \
-  -H "Authorization: Bearer $SOL_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"nome":"Setor indevido","sigla":"NAO"}'
-```
-
-**Resposta esperada (403):**
-```json
-{"timestamp":"...","status":403,"mensagem":"Acesso negado para este perfil","caminho":"/setores"}
-```
-
----
-
-## Passo 10 — Caso de acesso negado: 403 (dono de recurso) (0:30)
-
-Solicitante Ana tentando acessar chamado de outro solicitante (Bruno):
-
-```bash
-# Primeiro Bruno abre um chamado (com $BRU_TOKEN), depois Ana tenta acessar:
-curl -s -i -X GET "http://localhost:8080/chamados/$CHAMADO_ID_BRUNO" \
-  -H "Authorization: Bearer $SOL_TOKEN"
-```
-
-**Resposta esperada (403):** `mensagem:"Você não tem acesso a este chamado"`.
-
----
-
-## Passo 11 — Caso de conflito de estado: 409 (0:30)
-
-Tentar interação em chamado já RESOLVIDO:
-
-```bash
-curl -s -i -X POST "http://localhost:8080/chamados/$CHAMADO_ID/interacoes" \
-  -H "Authorization: Bearer $SOL_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"texto":"Depois da resolução."}'
-```
-
-**Resposta esperada (409):** `mensagem:"Chamados resolvidos ou cancelados não aceitam alterações"`.
-
----
-
-## Tempo total estimado: ~5 minutos
-
-| Etapa | Ação | Comando chave |
-|-------|------|---------------|
-| 1 | Subir | `docker compose up --build` |
-| 2 | Login admin | `POST /auth/login` |
-| 3 | Abrir chamado | `POST /chamados` |
-| 4 | Técnico assume | `PATCH /chamados/{id}/assumir` |
-| 5 | Interação | `POST /chamados/{id}/interacoes` |
-| 6 | Resolver | `PATCH /chamados/{id}/resolver` |
-| 7 | 401 | `GET /chamados` sem token |
-| 8 | 403 | `POST /setores` como SOLICITANTE |
-| 9 | 409 | `POST /chamados/{id}/interacoes` em chamado RESOLVIDO |
+**Tempo estimado de execução:** 4:15, com margem para mostrar as respostas. O primeiro build pode exceder os cinco minutos.

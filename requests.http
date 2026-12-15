@@ -105,6 +105,59 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/categorias?setorId=1&page=0&size=10
 Authorization: Bearer {{adminToken}}
 
+### Criar setor temporário (ADMIN)
+# @name criarSetorTeste
+POST {{baseUrl}}/setores
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nome": "Setor REST Client",
+  "sigla": "QA{{$timestamp}}"
+}
+
+@setorTesteId = {{criarSetorTeste.response.body.id}}
+
+### Atualizar setor temporário (ADMIN)
+PUT {{baseUrl}}/setores/{{setorTesteId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nome": "Setor REST Client Atualizado"
+}
+
+### Criar categoria no setor temporário (ADMIN)
+# @name criarCategoriaTeste
+POST {{baseUrl}}/categorias
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nome": "Categoria REST Client",
+  "descricao": "Categoria temporária para validar o CRUD",
+  "setorId": {{setorTesteId}}
+}
+
+@categoriaTesteId = {{criarCategoriaTeste.response.body.id}}
+
+### Atualizar categoria temporária (ADMIN)
+PUT {{baseUrl}}/categorias/{{categoriaTesteId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nome": "Categoria REST Client Atualizada"
+}
+
+### Excluir categoria temporária (ADMIN)
+DELETE {{baseUrl}}/categorias/{{categoriaTesteId}}
+Authorization: Bearer {{adminToken}}
+
+### Excluir setor temporário (ADMIN)
+DELETE {{baseUrl}}/setores/{{setorTesteId}}
+Authorization: Bearer {{adminToken}}
+
 ### Abrir chamado (SOLICITANTE autenticado define o dono)
 # @name abrirChamado
 POST {{baseUrl}}/chamados
@@ -208,6 +261,10 @@ Content-Type: application/json
 {
   "solucao": "Ponto de acesso reiniciado e conexão restabelecida."
 }
+
+### Tentar assumir chamado resolvido -> 409
+PATCH {{baseUrl}}/chamados/{{chamadoId}}/assumir
+Authorization: Bearer {{tecnicoToken}}
 
 ### Chamado resolvido não aceita interação -> 409
 POST {{baseUrl}}/chamados/{{chamadoId}}/interacoes

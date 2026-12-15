@@ -12,7 +12,7 @@ Checklist itemizado contra o enunciado da V2. Cada item indica: **status** (OK /
 | Regras de negócio no Service | OK | `service/*Service.java` | `ChamadoService`, `UsuarioService`, etc. |
 | Injeção por construtor | OK | `@RequiredArgsConstructor` (Lombok) em todos os `@Service` e `@Controller` | Ex.: `UsuarioService` linha 26 |
 | `spring.jpa.hibernate.ddl-auto=validate` | OK | `application.properties` linha 4 | |
-| Esquema só por Flyway (nunca editar V1/V2) | OK | `src/main/resources/db/migration/` | Correções vão em V3, V4... |
+| Esquema só por Flyway (não editar migrations já aplicadas) | OK | `src/main/resources/db/migration/V1__...sql` a `V5__...sql` | Sequência única V1–V5 validada em banco vazio; volumes históricos foram preservados |
 | Config por variáveis de ambiente | OK | `application.properties` usa `${DB_HOST}`, `${JWT_SECRET}`, etc. | `docker-compose.yml` fornece defaults |
 | Listagens paginadas (Pageable, padrão 10, máx 50) | OK | `application.properties` linhas 6-7; controllers recebem `Pageable` | |
 | Filtros opcionais combináveis | OK | `ChamadoRepository.buscarPaginado` com booleanos `filtrar*` | |
@@ -58,10 +58,9 @@ Checklist itemizado contra o enunciado da V2. Cada item indica: **status** (OK /
 | Chave e expiração por variável de ambiente | OK | `application.properties` linhas 9-10 (`${JWT_SECRET}`, `${JWT_EXPIRATION}`); `JwtService.java` construtor usa `@Value` | |
 | Sem token/inválido = 401 JSON | OK | `security/JsonAuthenticationEntryPoint.java` + `SecurityErrorWriter.escrever` | |
 | Sem permissão = 403 JSON | OK | `security/JsonAccessDeniedHandler.java` + `SecurityErrorWriter.escrever` | |
-| Seed de usuário ADMIN documentado | OK | `V3__autenticacao_e_perfis.sql` insere `admin@chamados.local`; README documenta | |
+| Seed de usuário ADMIN documentado | OK | `V4__autenticacao_e_perfis.sql` insere `admin@chamados.local`; README documenta | |
 
-**Correções aplicadas neste ponto:**
-- `SecurityErrorWriter.java`: import corrigido de `tools.jackson` → `com.fasterxml.jackson.databind.ObjectMapper` (estava quebrando a compilação).
+**Correção aplicada:** `SecurityErrorWriter` injeta `tools.jackson.databind.ObjectMapper`, fornecido pela autoconfiguração Jackson 3 do Spring Boot 4. A dependência direta Jackson 2 foi removida após a inicialização revelar que não existia bean `com.fasterxml.jackson.databind.ObjectMapper`.
 
 ---
 
@@ -94,23 +93,27 @@ Checklist itemizado contra o enunciado da V2. Cada item indica: **status** (OK /
 
 | Item | Status | Evidência | Observação |
 |------|--------|-----------|------------|
-| `docker compose up` funciona sem `.env` | OK | `docker-compose.yml` tem defaults para todas as variáveis | Testado com `./mvnw clean compile` OK |
-| README completo | OK | `README.md` reescrito com todas as seções exigidas | |
-| Coleção de testes | OK | `postman/chamados-v2.postman_collection.json` + `requests.http` | |
+| `docker compose up` funciona sem `.env` | OK | `docker-compose.yml`, novo volume `chamados_postgres_data_v2` | Testado em banco vazio: Flyway aplicou V1–V5, DB healthy e API iniciou |
+| README completo | OK | `README.md` | Stack, perfis, credenciais, ambiente, endpoints, fluxo, Flyway e limitações documentados |
+| Coleção de testes | OK | `postman/chamados-v2.postman_collection.json` + `requests.http` | Collection v2.1, tokens gravados em variáveis e requests protegidos com Bearer |
+| Roteiro de demonstração de 5 min | OK | `ROTEIRO_DEMO_5MIN.md` | Login, abertura, assunção, interação, resolução, 401 e 403 na ordem |
+| Guia de entrevista | OK | `GUIA_ENTREVISTA.md` | Projeto e fundamentos da disciplina com referência a classes/métodos |
 
-**Correções aplicadas neste ponto:**
-- `V2__adicionar_admin_e_seed.sql`: removidos INSERTs de usuário que referenciavam colunas `senha`/`ativo` (existentes apenas na V3). Mantida apenas a alteração do CHECK constraint para aceitar `ADMIN`.
-- `pom.xml`: adicionada dependência `com.fasterxml.jackson.core:jackson-databind` (necessária para `SecurityErrorWriter` compilar).
+**Lacunas encontradas e corrigidas nesta revisão:**
+- Duas migrations tinham versão `V2`, impedindo resolução consistente pelo Flyway. O SQL foi preservado numa sequência única V1–V5; o Compose agora usa um novo volume, sem apagar os anteriores.
+- A aplicação compilava, mas não iniciava porque o writer de erro dependia de um `ObjectMapper` Jackson 2 não criado pelo Spring Boot 4. A integração foi alinhada ao Jackson 3 do Boot.
+- O roteiro não obtinha `$TEC_TOKEN`, tinha etapas extras e excedia a ordem solicitada. Foi refeito como fluxo sequencial executável em Fish.
+- O guia de entrevista cobria somente perguntas de projeto. Foram adicionadas respostas curtas para os fundamentos de IoC, JPA, HTTP, JWT, Docker e BCrypt.
 
 ---
 
-## Resumo de arquivos alterados
+## Resumo das correções desta revisão
 
 | Arquivo | Alteração |
 |---------|-----------|
-| `src/main/java/br/edu/ifrn/chamados/security/SecurityErrorWriter.java` | Import corrigido (`com.fasterxml.jackson.databind.ObjectMapper`) |
-| `src/main/resources/db/migration/V2__adicionar_admin_e_seed.sql` | Removidos INSERTs de usuário (colunas senha/ativo só existem na V3) |
-| `pom.xml` | Dependência jackson-databind adicionada |
-| `README.md` | Reescrito completo com todas as seções da V2 |
+| `src/main/resources/db/migration/V3__permitir_perfil_admin.sql` a `V5__corrigir_senhas_seed.sql` | Versões únicas e ordenadas; conteúdo SQL preservado |
+| `docker-compose.yml` | Volume novo e isolado para a cadeia limpa |
+| `src/main/java/br/edu/ifrn/chamados/security/SecurityErrorWriter.java`, `pom.xml` | Jackson 3 do Spring Boot 4; dependência Jackson 2 removida |
+| `README.md`, `ROTEIRO_DEMO_5MIN.md`, `GUIA_ENTREVISTA.md` | Corrigidos/expandidos conforme os requisitos da Parte A–C |
 
-**Build:** `./mvnw clean compile` → **BUILD SUCCESS** (67 arquivos compilados).
+**Validação:** `docker compose up --build -d` em banco vazio aplicou V1–V5, iniciou API e PostgreSQL; o smoke test concluiu login ADMIN/SOLICITANTE/TECNICO, chamado até RESOLVIDO, 401 e 403. Testes Maven: `./mvnw clean verify`.

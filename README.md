@@ -6,9 +6,9 @@ API REST para gerenciamento de chamados de suporte, setores, categorias, usuári
 
 ## Identificação
 
-- **Autor:** [Nome do Autor]
-- **Disciplina:** DSC — Desenvolvimento de Software para a Web (ou equivalente)
-- **Professor:** [Nome do Professor]
+- **Autor:** Eduardo Pereira
+- **Disciplina:** DSC (IFRN)
+- **Professor(a):** Não identificado nos arquivos do projeto; pendente de confirmação
 - **Instituição:** IFRN — Instituto Federal do Rio Grande do Norte
 - **Pacote base:** `br.edu.ifrn.chamados`
 
@@ -34,8 +34,8 @@ API REST para gerenciamento de chamados de suporte, setores, categorias, usuári
 ## Como subir
 
 ```bash
-git clone https://github.com/Edu-PCarlos/Sistema_de_Chamados.git
-cd Sistema_de_Chamados
+git clone https://github.com/Edu-PCarlos/Sistema_de_Chamados.git sistema_chamados
+cd sistema_chamados
 docker compose up --build
 ```
 
@@ -43,7 +43,9 @@ A API ficará disponível em [http://localhost:8080](http://localhost:8080).
 Segundo plano: `docker compose up --build -d`. Acompanhar logs: `docker compose logs -f api db`.  
 Parar sem apagar dados: `docker compose down`. Evite `docker compose down -v` se quiser conservar o volume do PostgreSQL.
 
-O Compose usa defaults de desenvolvimento, portanto não exige `.env` para a primeira execução. Para personalizar, copie `.env.example` para `.env` e ajuste antes de iniciar. Os valores padrão são somente para desenvolvimento local; defina senhas fortes e segredo JWT externo ao código em ambientes compartilhados ou de produção.
+O Compose usa o volume `chamados_postgres_data_v2` para a cadeia corrigida de migrations. Volumes antigos permanecem no Docker sem serem apagados, mas não são conectados automaticamente por esta configuração.
+
+O Compose usa defaults de desenvolvimento, portanto não exige `.env` para a primeira execução. Para personalizar, copie `.env.example` para `.env` e ajuste antes de iniciar. **Os valores abaixo são apenas para desenvolvimento local; não os use em ambientes compartilhados ou de produção.** Configure credenciais fortes e um segredo JWT próprio fora do repositório nesses ambientes.
 
 | Variável | Default local | Uso |
 | --- | --- | --- |
@@ -52,7 +54,7 @@ O Compose usa defaults de desenvolvimento, portanto não exige `.env` para a pri
 | `DB_NAME` | `chamados` | Banco |
 | `DB_USER` | `chamados` | Usuário do banco |
 | `DB_PASSWORD` | `chamados_local_dev` | Senha do banco (dev) |
-| `JWT_SECRET` | chave local de dev no Compose | Chave HMAC do JWT (mínimo 32 bytes; gere um valor forte fora do local) |
+| `JWT_SECRET` | segredo de desenvolvimento definido no Compose e em `.env.example` | Chave HMAC do JWT (mínimo 32 bytes; substitua fora do ambiente local) |
 | `JWT_EXPIRATION` | `3600000` | Validade do token em milissegundos |
 
 Host, porta e nome também têm defaults no `application.properties`. Usuário e senha da conexão Spring não têm defaults; o Compose os fornece pelo ambiente.
@@ -71,21 +73,40 @@ Em uma instalação limpa, as migrations criam os usuários abaixo. Todas as con
 | `carla.souza@example.edu.br` | `TECNICO` | `TECNICO001` | COTIC | Assume/resolve chamados do setor COTIC |
 | `diego.lima@example.edu.br` | `TECNICO` | `TECNICO002` | MANUT | Técnico de outro setor (403 em COTIC) |
 
-Exemplo de login do administrador:
+### Fluxo de autenticação com curl
+
+Registre um solicitante. O endpoint sempre atribui o perfil `SOLICITANTE`, independentemente de campos extras enviados pelo cliente:
 
 ```bash
-curl -s -X POST http://localhost:8080/auth/login   -H 'Content-Type: application/json'   -d '{"email":"admin@chamados.local","senha":"password"}'
+EMAIL="solicitante.$(date +%s)@example.edu.br"
+MATRICULA="DOC$(date +%s)"
+
+curl -i -X POST http://localhost:8080/auth/registrar \
+  -H 'Content-Type: application/json' \
+  -d "{\"nome\":\"Pessoa de Teste\",\"email\":\"${EMAIL}\",\"matricula\":\"${MATRICULA}\",\"senha\":\"senha-segura-123\"}"
 ```
 
-O login retorna `token`, `tipo`, `expiraEm` (segundos), `perfil` e `email`. Envie o JWT nas demais requisições com `Authorization: Bearer <token>`.
-
-Registro público (sempre cria `SOLICITANTE`):
+Faça login e extraia o JWT da resposta (o exemplo usa `jq`):
 
 ```bash
-curl -i -X POST http://localhost:8080/auth/registrar   -H 'Content-Type: application/json'   -d '{"nome":"Ana Silva","email":"ana.nova@example.edu.br","matricula":"20269999","senha":"senha-segura-123"}'
+TOKEN=$(curl -sS -X POST http://localhost:8080/auth/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"${EMAIL}\",\"senha\":\"senha-segura-123\"}" \
+  | jq -r '.token')
+
+curl -i http://localhost:8080/usuarios/me \
+  -H "Authorization: Bearer ${TOKEN}"
 ```
 
-O arquivo [requests.http](requests.http) contém logins e um fluxo completo para os três perfis. A collection Postman completa está em `postman/chamados-v2.postman_collection.json`.
+O login retorna `token`, `tipo`, `expiraEm` (segundos), `perfil` e `email`. Para autenticar como administrador seed, use `admin@chamados.local` e a senha `password`:
+
+```bash
+curl -sS -X POST http://localhost:8080/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@chamados.local","senha":"password"}'
+```
+
+O arquivo [requests.http](requests.http) contém exemplos de requisição. A [collection Postman](postman/chamados-v2.postman_collection.json) cobre autenticação, fluxo completo, administração, casos negativos e listagens.
 
 
 ---
@@ -233,9 +254,8 @@ O código gerado pelo MapStruct fica em `target/generated-sources/annotations/` 
 ## Ciclo de vida do chamado
 
 ```
-ABERTO  ──→  EM_ATENDIMENTO  ──→  RESOLVIDO
-  │                                       ▲
-  └──────────────→  CANCELADO  ───────────┘
+ABERTO ──→ EM_ATENDIMENTO ──→ RESOLVIDO
+   └────────────────────────→ CANCELADO
 ```
 
 - `ABERTO` → `EM_ATENDIMENTO`: técnico assume (apenas do seu setor)
@@ -287,15 +307,17 @@ O arquivo [requests.http](requests.http) usa esses IDs. Volumes anteriores podem
 
 O Flyway executa as migrations versionadas em `src/main/resources/db/migration` e registra cada versão aplicada, descrição, checksum e resultado na tabela `flyway_schema_history`.
 
-Na inicialização, o Flyway valida o checksum das migrations já aplicadas. Se o conteúdo de uma migration aplicada mudar, a validação falha e a aplicação não inicia. **Não edite uma migration já aplicada:** faça a correção em uma nova versão (`V3__...sql`, `V4__...sql`, etc.).
+Na inicialização, o Flyway valida o checksum das migrations já aplicadas. Se o conteúdo de uma migration aplicada mudar, a validação falha e a aplicação não inicia. **Não edite uma migration já aplicada:** faça a correção em uma nova versão (`V6__...sql` ou superior, conforme o histórico do banco).
 
 `spring.jpa.hibernate.ddl-auto=update` não é usado porque altera o schema sem histórico versionado, pode produzir mudanças imprevisíveis, não oferece rollback/auditoria adequada e pode causar perda de dados. O projeto usa `validate`; a evolução do schema é responsabilidade do Flyway.
 
 - `V1__criar_tabelas.sql` — tabelas iniciais (setor, categoria, usuario, chamado, interacao)
-- `V2__adicionar_admin_e_seed.sql` — adiciona `ADMIN` ao CHECK de `tipo` de usuario
-- `V2__inserir_dados_iniciais.sql` — seed de setores, categorias e usuários (sem senha, que vem na V3)
-- `V3__autenticacao_e_perfis.sql` — adiciona colunas `senha` e `ativo`, ajusta CHECK, cria admin seed
-- `V4__corrigir_senhas_seed.sql` — corrige hashes de senha do seed
+- `V2__inserir_dados_iniciais.sql` — seed de setores, categorias e usuários
+- `V3__permitir_perfil_admin.sql` — atualiza o CHECK de `tipo` para aceitar `ADMIN`
+- `V4__autenticacao_e_perfis.sql` — adiciona `senha` e `ativo`, ajusta CHECK e cria o ADMIN seed
+- `V5__corrigir_senhas_seed.sql` — corrige os hashes BCrypt das contas seed
+
+A antiga colisão de duas migrations `V2` foi corrigida na cadeia usada pelo Compose. A sequência foi validada em banco vazio; volumes antigos permanecem preservados e não são conectados automaticamente. Para migrar uma instalação antiga, confira `flyway_schema_history` e não renomeie migrations já aplicadas.
 
 ---
 
