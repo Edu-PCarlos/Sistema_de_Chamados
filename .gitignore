@@ -7,6 +7,9 @@ target/
 !.env.example
 *.log
 .DS_Store
+CHECKLIST_V2.md
+GUIA_ENTREVISTA.md
+ROTEIRO_DEMO_5MIN.md
 .classpath
 .project
 .settings/
