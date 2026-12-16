@@ -7,9 +7,9 @@ API REST para gerenciamento de chamados de suporte, setores, categorias, usuári
 ## Identificação
 
 - **Autor:** Eduardo Pereira
-- **Disciplina:** DSC (IFRN)
-- **Professor(a):** Não identificado nos arquivos do projeto; pendente de confirmação
-- **Instituição:** IFRN — Instituto Federal do Rio Grande do Norte
+- **Disciplina:** DSC — Desenvolvimento de Sistemas Corporativos (Tecnologia em Análise e Desenvolvimento de Sistemas, 2026.2)
+- **Professor:** Jeferson Queiroga
+- **Instituição:** IFRN, Campus Pau dos Ferros
 - **Pacote base:** `br.edu.ifrn.chamados`
 
 ---
@@ -210,6 +210,7 @@ Resposta paginada de chamados:
   "totalElementos": 1,
   "totalPaginas": 1
 }
+```
 
 
 ---
