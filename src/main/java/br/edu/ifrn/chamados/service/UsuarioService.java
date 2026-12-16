@@ -62,7 +62,7 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public UsuarioResponse me(Usuario usuarioAutenticado) {
-        return usuarioMapper.toResponse(usuarioAutenticado);
+        return usuarioMapper.toResponse(buscarEntidade(usuarioAutenticado.getId()));
     }
 
     @Transactional(readOnly = true)
